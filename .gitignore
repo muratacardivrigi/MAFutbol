@@ -1,0 +1,6 @@
+.build/
+.swiftpm/
+AppIcon.iconset/
+.DS_Store
+*.log
+CLAUDE.md

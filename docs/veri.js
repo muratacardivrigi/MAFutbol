@@ -1,0 +1,259 @@
+// Veri katmanı: ESPN açık ucu. Türkiye Kupası orada yok: yalnız Galatasaray ve
+// Fenerbahçe için TheSportsDB'den. Ekran kodu burada YOK.
+// Aynı dosya hem sayfada hem testlerde (node) çalışır.
+(function (kok) {
+'use strict';
+// Bu sıra Ligler sayfasının sırasıdır; değiştirme.
+const LIGLER = [
+  { k: 'eng.1', ad: 'Premier League', kisa: 'Premier', a: '#7e22ce', b: '#2e1065', logo: 'leaguelogos/soccer/500-dark/23.png' },
+  { k: 'uefa.champions', ad: 'Şampiyonlar Ligi', kisa: 'Şamp. Ligi', a: '#1d4ed8', b: '#0b1a4a', logo: 'leaguelogos/soccer/500-dark/2.png' },
+  { k: 'esp.1', ad: 'La Liga', kisa: 'La Liga', a: '#ea580c', b: '#7f1d1d', logo: 'leaguelogos/soccer/500-dark/15.png' },
+  { k: 'tur.1', ad: 'Türkiye Süper Ligi', kisa: 'Süper Lig', a: '#0e7490', b: '#0b2f4a', logo: 'leaguelogos/soccer/500-dark/18.png' }
+];
+const DK = { k: 'fifa.world', ad: 'Dünya Kupası 2026', kisa: 'Dünya Kup.', a: '#15803d', b: '#052e16', logo: 'leaguelogos/soccer/500-dark/4.png' };
+// Yalnız favori takım oynuyorsa gösterilen kupalar. Listede olmayan turnuva (hazırlık vb.) alınmaz.
+const KUPA = {
+  'eng.fa': 'FA Cup', 'eng.league_cup': 'Lig Kupası', 'eng.charity': 'Community Shield',
+  'esp.copa_del_rey': 'Kral Kupası', 'esp.super_cup': 'İsp. Süper K.', 'tur.cup': 'Türkiye Kup.',
+  'uefa.champions_qual': 'Ş. Ligi ön eleme', 'uefa.europa': 'Avrupa Ligi', 'uefa.europa_qual': 'Avrupa L. ön el.',
+  'uefa.europa.conf': 'Konferans Ligi', 'uefa.europa.conf_qual': 'Konf. L. ön el.', 'uefa.super_cup': 'UEFA Süper K.',
+  'fifa.cwc': 'Kulüpler DK', 'fifa.intercontinental_cup': 'Kıtalararası K.'
+};
+const MILLI = {
+  'fifa.world': 'Dünya Kup.', 'fifa.worldq.uefa': 'DK elemesi', 'uefa.euro': 'Avrupa Şamp.', 'uefa.euroq': 'EURO elemesi',
+  'uefa.nations': 'Uluslar Ligi', 'fifa.friendly': 'Hazırlık'
+};
+const TURKIYE = '465';
+const ILK_FAVORI = ['432', '436', '359', '364', '360', '382', '363', '306', '83', '86', TURKIYE];
+
+const AD = { '1895': 'Beşiktaş', '436': 'Fenerbahçe', '6870': 'Kasımpaşa', '7656': 'Rizespor', '996': 'Gençlerbirliği', '7914': 'Başakşehir',
+  '789': 'Göztepe', '20729': 'Eyüpspor', '19267': 'Erzurumspor', '20070': 'Gaziantep FK', '360': 'Man. United', '382': 'Man. City',
+  '384': 'Crystal Palace', '367': 'Tottenham', '393': 'N. Forest', '110': 'Inter', '132': 'Bayern Münih', '521': 'Slovan Bratislava',
+  '306': 'Hull City', '887': 'AEK Atina', '160': 'PSG', '2980': 'Bodo/Glimt' };
+const ULKE = { 'Slovakia': 'Slovakya', 'Azerbaijan': 'Azerbaycan', 'France': 'Fransa', 'Belgium': 'Belçika', 'Italy': 'İtalya',
+  'Australia': 'Avustralya', 'United States': 'ABD', 'Romania': 'Romanya', 'Spain': 'İspanya', 'Georgia': 'Gürcistan', 'Bulgaria': 'Bulgaristan',
+  'North Macedonia': 'K. Makedonya', 'Mexico': 'Meksika', 'Hungary': 'Macaristan', 'Montenegro': 'Karadağ', 'Wales': 'Galler', 'Germany': 'Almanya',
+  'England': 'İngiltere', 'Scotland': 'İskoçya', 'Netherlands': 'Hollanda', 'Croatia': 'Hırvatistan', 'Switzerland': 'İsviçre', 'Austria': 'Avusturya',
+  'Norway': 'Norveç', 'Sweden': 'İsveç', 'Czechia': 'Çekya', 'Brazil': 'Brezilya', 'Argentina': 'Arjantin', 'Portugal': 'Portekiz', 'Colombia': 'Kolombiya',
+  'Ecuador': 'Ekvador', 'Morocco': 'Fas', 'Tunisia': 'Tunus', 'Algeria': 'Cezayir', 'Egypt': 'Mısır', 'South Africa': 'Güney Afrika', 'Ivory Coast': 'Fildişi Sahili',
+  'Cape Verde': 'Yeşil Burun', 'Congo DR': 'Kongo DC', 'Ghana': 'Gana', 'Japan': 'Japonya', 'South Korea': 'Güney Kore', 'Saudi Arabia': 'Suudi Arabistan',
+  'Iran': 'İran', 'Iraq': 'Irak', 'Jordan': 'Ürdün', 'Qatar': 'Katar', 'Uzbekistan': 'Özbekistan', 'New Zealand': 'Yeni Zelanda', 'Canada': 'Kanada',
+  'Bosnia-Herzegovina': 'Bosna-Hersek', 'Bosnia and Herzegovina': 'Bosna-Hersek', 'Greece': 'Yunanistan', 'Poland': 'Polonya', 'Denmark': 'Danimarka', 'Finland': 'Finlandiya',
+  'Republic of Ireland': 'İrlanda', 'Northern Ireland': 'K. İrlanda', 'Serbia': 'Sırbistan', 'Slovenia': 'Slovenya', 'Ukraine': 'Ukrayna', 'Albania': 'Arnavutluk',
+  'Armenia': 'Ermenistan', 'Lithuania': 'Litvanya', 'Latvia': 'Letonya', 'Estonia': 'Estonya', 'Iceland': 'İzlanda', 'Cyprus': 'Güney Kıbrıs', 'Israel': 'İsrail', 'Curacao': 'Curaçao' };
+const RENK = { '432': ['#a90432', '#f5a300'], '436': ['#12326e', '#e8c400'], '359': ['#db0007', '#7a0010'], '364': ['#c8102e', '#6d0818'], '360': ['#da020e', '#5c0a0a'],
+  '382': ['#5fa8dc', '#1c3a63'], '363': ['#1546a8', '#0a1f52'], '306': ['#f28800', '#7a3d00'], '83': ['#8f1140', '#1b3f94'], '86': ['#c9a44a', '#3a3f8f'], '465': ['#e30a17', '#7f0610'],
+  '1895': ['#3a3a3a', '#111111'], '997': ['#7a1433', '#2b8cc4'], '132335': ['#0b8a3c', '#b3131b'], '995': ['#0b8a3c', '#111111'], '6870': ['#12326e', '#64748b'], '7914': ['#ff6600', '#091453'],
+  '7656': ['#0a7a4b', '#1546a8'], '789': ['#e0a800', '#c1121f'], '996': ['#b3131b', '#111111'], '7648': ['#17843b', '#0b3d1d'], '132334': ['#b3131b', '#111111'], '19267': ['#1f5fbf', '#0a2a5c'],
+  '9078': ['#e07a00', '#0b8a3c'], '11429': ['#c1121f', '#5c0a10'], '20070': ['#a3131b', '#111111'], '20729': ['#6b21a8', '#d4a017'] };
+
+// site.api.espn.com KULLANMA: Safari motoruna 403 veriyor (ölçüldü 2026-12-27); bu adres tarayıcılara açık.
+const ESPN = 'https://site.web.api.espn.com/apis/site/v2/sports/soccer/';
+const TABLO = 'https://site.web.api.espn.com/apis/v2/sports/soccer/';
+const TSDB = 'https://www.thesportsdb.com/api/v1/json/123/';
+// ESPN kimliği → TheSportsDB kimliği
+const TR_KUPA = { '432': '133804', '436': '133807' };
+const DK_AYLAR = ['202606', '202607'];
+const DAK = 60e3, SAAT = 60 * DAK;
+
+const iki = n => String(n).padStart(2, '0');
+function sezonAylari(simdi) {
+  const y = simdi.getMonth() >= 6 ? simdi.getFullYear() : simdi.getFullYear() - 1, r = [];
+  for (let i = 0; i < 11; i++) { const a = 7 + i; r.push((y + Math.floor(a / 12)) + iki(a % 12 + 1)); }
+  return r;
+}
+// ESPN günleri ABD doğu saatine göre ayırır; Türkiye'de gece yarısını geçen maç bir önceki gündedir.
+function espnGunu(t) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+  return p.replace(/-/g, '');
+}
+const sade = s => String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+
+// Güvenlik: arma yalnız bilinen iki resim adresinden gelebilir.
+function armaYolu(u) {
+  if (typeof u !== 'string') return '';
+  if (u.startsWith('https://a.espncdn.com/i/')) return u.slice(24);
+  if (u.startsWith('https://r2.thesportsdb.com/')) return u;
+  return '';
+}
+// ESPN'in bazı renkleri çiğ (0000fa gibi): doygunluk ve parlaklık sınırlanır.
+function yumusat(x) {
+  let [r, g, b] = [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16) / 255); const u = Math.max(r, g, b), a = Math.min(r, g, b), d = u - a; let l = (u + a) / 2, h = 0;
+  let s = d ? d / (1 - Math.abs(2 * l - 1)) : 0; if (d) h = u === r ? ((g - b) / d + 6) % 6 : u === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  s = Math.min(s, 0.72); l = Math.min(Math.max(l, 0.24), 0.5);
+  const f = n => { const k = (n + h * 2) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return '#' + f(0) + f(8) + f(4);
+}
+function renkler(id, c, d) {
+  if (RENK[id]) return RENK[id];
+  const ok = x => /^[0-9a-f]{6}$/i.test(x || '') && !/^(ffffff|000000)$/i.test(x);
+  const r = ok(c) ? yumusat(c) : ok(d) ? yumusat(d) : '#64748b';
+  return [r, ok(d) ? yumusat(d) : r];
+}
+function takimCoz(t, milli) {
+  const id = String(t.id), ham = t.displayName || t.name || '?', r = renkler(id, t.color, t.alternateColor);
+  const belirsiz = /^TBD/.test(ham);
+  const o = { n: belirsiz ? 'Belli değil' : AD[id] || (id === TURKIYE ? 'Türkiye' : ULKE[ham]) || t.shortDisplayName || ham, l: armaYolu(t.logo || (t.logos && t.logos[0] && t.logos[0].href)), r: r[0], r2: r[1] };
+  if (milli) o.u = 1;
+  return [id, o];
+}
+const skor = x => { const s = x && x.score; const n = Number(s && typeof s === 'object' ? s.value : s); return Number.isFinite(n) ? n : 0; };
+const penalti = x => { const n = Number(x && x.shootoutScore); return Number.isFinite(n) ? n : null; };
+
+// s: 'pre' başlamadı · 'in' oynanıyor · 'post' bitti · 'ert' ertelendi/iptal
+function macCoz(e, lig, yaz) {
+  const c = e.competitions && e.competitions[0]; if (!c || !c.competitors) return null;
+  const ev = c.competitors.find(x => x.homeAway === 'home'), dep = c.competitors.find(x => x.homeAway === 'away');
+  if (!ev || !dep || !ev.team || !dep.team) return null;
+  const st = (e.status || c.status || {}).type || {}, milli = lig in MILLI;
+  const [h, ht] = takimCoz(ev.team, milli), [a, at] = takimCoz(dep.team, milli);
+  yaz(h, ht); yaz(a, at);
+  let s = st.state === 'in' ? 'in' : st.state === 'post' ? 'post' : 'pre';
+  if (/POSTPONED|CANCEL|ABANDON|SUSPEND/.test(st.name || '')) s = 'ert';
+  const m = { i: String(e.id), l: lig, t: Date.parse(e.date), h, a, s };
+  if ((c.timeValid !== undefined ? c.timeValid : e.timeValid) === false) m.b = 1; // saati belli değil
+  if (s === 'in' || s === 'post') { m.x = skor(ev); m.y = skor(dep); }
+  if (s === 'in') m.e = st.name === 'STATUS_HALFTIME' ? 'Devre arası' : ((e.status || c.status).displayClock || 'Canlı');
+  if (s === 'post') { const p = penalti(ev), q = penalti(dep); if (p !== null && q !== null && (p || q)) m.p = p + '-' + q; else if (/AET|EXTRA/.test(st.name || '')) m.uz = 1; }
+  if (c.venue && c.venue.fullName) m.st = c.venue.fullName;
+  if (Array.isArray(c.details)) {
+    m.g = c.details.filter(d => (d.scoringPlay || d.redCard) && !d.shootout).map(d => {
+      const k = (d.athletesInvolved || [])[0] || {};
+      return [(d.clock && d.clock.displayValue) || '', String(d.team && d.team.id) === h ? 0 : 1, k.displayName || '', d.redCard ? 'kk' : d.ownGoal ? 'ko' : d.penaltyKick ? 'pe' : ''];
+    });
+  }
+  return m;
+}
+function tabloCoz(d, yaz) {
+  const g = (d.children || []).map(c => ({ ad: c.name, e: ((c.standings && c.standings.entries) || []) })).filter(x => x.e.length);
+  return g.map(x => ({ ad: x.ad, r: x.e.map(e => {
+    const v = {}; (e.stats || []).forEach(s => { v[s.name] = Number(s.value) || 0; });
+    const [i, t] = takimCoz(e.team); yaz(i, t);
+    return { i, sira: v.rank || 0, o: v.gamesPlayed || 0, g: v.wins || 0, b: v.ties || 0, m: v.losses || 0, a: v.pointDifferential || 0, p: v.points || 0, z: (e.note && e.note.description) || '' };
+  }).sort((p, q) => p.sira - q.sira) }));
+}
+// bul(ad): rakip ESPN'de tanınan bir takımsa onun kimliği (iki kaynağın kimlikleri farklı, ada göre eşlenir).
+function kupaCoz(x, bul, yaz) {
+  if (!x || String(x.idLeague) !== '4960') return null;
+  const taraf = (ad, id, arma) => {
+    const v = Object.keys(TR_KUPA).find(k => TR_KUPA[k] === String(id)) || bul(ad); if (v) return v;
+    const k = 'ts' + id; yaz(k, { n: ad || '?', l: armaYolu(arma), r: '#64748b', r2: '#334155' }); return k;
+  };
+  const t = Date.parse(x.dateEvent + 'T' + (x.strTime || '00:00:00') + 'Z'); if (!Number.isFinite(t)) return null;
+  const d = String(x.strStatus || ''), var_ = x.intHomeScore !== null && x.intHomeScore !== undefined && x.intHomeScore !== '';
+  const m = { i: 'ts' + x.idEvent, l: 'tur.cup', t, h: taraf(x.strHomeTeam, x.idHomeTeam, x.strHomeTeamBadge), a: taraf(x.strAwayTeam, x.idAwayTeam, x.strAwayTeamBadge), s: 'pre' };
+  if (x.strPostponed === 'yes' || /^(PST|CANC|ABD)/i.test(d)) m.s = 'ert';
+  else if (var_ && !/^NS|not started/i.test(d)) { m.s = /^(1H|2H|HT|ET|BT|P|LIVE)$/i.test(d) ? 'in' : 'post'; m.x = +x.intHomeScore || 0; m.y = +x.intAwayScore || 0; if (m.s === 'in') m.e = /^HT$/i.test(d) ? 'Devre arası' : ''; if (/^AET$/i.test(d)) m.uz = 1; }
+  if (!x.strTime || x.strTime === '00:00:00') m.b = 1;
+  if (x.strVenue) m.st = x.strVenue;
+  if (m.s === 'post') m.g = [];   // bu kaynakta golcü bilgisi yok
+  return m;
+}
+
+function bosDepo() { return { s: 1, m: {}, t: {}, p: {}, z: {} }; }
+
+class Kaynak {
+  // al(url) → JSON; sakla/oku → kalıcı kayıt; degisti() → ekrana haber
+  constructor({ al, oku, sakla, degisti, simdi }) {
+    this.al = al; this.sakla = sakla || (() => {}); this.degisti = degisti || (() => {}); this.simdi = simdi || (() => Date.now());
+    let d = null; try { d = oku && oku(); } catch (_) {}
+    this.d = d && d.s === 1 && d.m && d.t ? d : bosDepo();
+    this.hata = 0; this.is = null; this.yuk = 0;
+  }
+  yazTakim(id, t) { const e = this.d.t[id]; if (e && e.u && !t.u) t.u = 1; if (e && !t.l) t.l = e.l; this.d.t[id] = t; }
+  bul(ad) {
+    const s = sade(ad); if (s.length < 4) return null;
+    return (((this.d.p['tur.1'] || [])[0] || { r: [] }).r.map(x => x.i)).find(i => { const n = sade(this.d.t[i] && this.d.t[i].n); return n && (n === s || (Math.min(n.length, s.length) > 4 && (n.startsWith(s) || s.startsWith(n)))); }) || null;
+  }
+  async kupaAl(id) {
+    for (const u of ['eventsnext.php?id=', 'eventslast.php?id=']) {
+      const r = await this.al(TSDB + u + TR_KUPA[id]);
+      for (const x of r.events || r.results || []) { const m = kupaCoz(x, a => this.bul(a), (i, t) => this.yazTakim(i, t)); if (m) this.koy(m); }
+    }
+    this.d.z['k.' + id] = this.simdi();
+  }
+  koy(m) { const e = this.d.m[m.i]; if (e) { if (!m.g && e.g) m.g = e.g; if (!m.st && e.st) m.st = e.st; if (e.f && !m.f) m.f = e.f; } this.d.m[m.i] = m; }
+
+  async ayAl(lig, ay) {
+    const d = await this.al(`${ESPN}${lig}/scoreboard?dates=${ay}&limit=300`), f = lig + '.' + ay, yeni = new Set();
+    for (const e of d.events || []) { const m = macCoz(e, lig, (i, t) => this.yazTakim(i, t)); if (m) { m.f = f; this.koy(m); yeni.add(m.i); } }
+    // Boş yanıt arıza olabilir: eldeki maçlar ancak dolu yanıtta ayıklanır.
+    if (yeni.size) for (const i in this.d.m) if (this.d.m[i].f === f && !yeni.has(i)) delete this.d.m[i];
+    this.d.z[f] = this.simdi();
+  }
+  async tabloAl(lig) {
+    const g = tabloCoz(await this.al(`${TABLO}${lig}/standings`), (i, t) => this.yazTakim(i, t));
+    if (g.length) this.d.p[lig] = g; this.d.z['p.' + lig] = this.simdi();
+  }
+  async takimAl(id) {
+    const [g, s] = await Promise.all([this.al(`${ESPN}all/teams/${id}/schedule`), this.al(`${ESPN}all/teams/${id}/schedule?fixture=true`)]);
+    const milli = !!(this.d.t[id] && this.d.t[id].u) || id === TURKIYE;
+    for (const e of [...(g.events || []), ...(s.events || [])]) {
+      const lig = e.league && e.league.slug; if (!lig || LIGLER.some(l => l.k === lig)) continue;
+      if (!(milli ? lig in MILLI : lig in KUPA)) continue;
+      const m = macCoz(e, lig, (i, t) => this.yazTakim(i, t)); if (m) this.koy(m);
+    }
+    this.d.z['t.' + id] = this.simdi();
+  }
+  async gunAl(gun) {
+    const d = await this.al(`${ESPN}all/scoreboard?dates=${gun}`); let bitti = false;
+    for (const e of d.events || []) {
+      const v = this.d.m[String(e.id)]; if (!v) continue;
+      const m = macCoz(e, v.l, (i, t) => this.yazTakim(i, t)); if (!m) continue;
+      if (v.s === 'in' && m.s === 'post') bitti = true; this.koy(m);
+    }
+    if (bitti) for (const l of LIGLER) delete this.d.z['p.' + l.k];
+  }
+  // Oynanan ya da başlama saati gelmiş maç var mı?
+  canliMi() { const n = this.simdi(); return Object.values(this.d.m).some(m => !m.b && (m.s === 'in' || (m.s === 'pre' && m.t <= n + 2 * DAK && m.t > n - 4 * SAAT)) && m.l !== 'tur.cup'); }
+
+  gerekenler(fav, zorla) {
+    const n = this.simdi(), z = this.d.z, yas = k => n - (z[k] || 0), ay = espnGunu(n).slice(0, 6), r = [], sez = sezonAylari(new Date(n));
+    const sira = [...sez].sort((p, q) => Math.abs(p - ay) - Math.abs(q - ay));
+    for (const l of LIGLER) if (yas('p.' + l.k) > (zorla ? 0 : 10 * DAK)) r.push([1, () => this.tabloAl(l.k)]);
+    const acik = {}; for (const m of Object.values(this.d.m)) if (m.f && m.s !== 'post' && m.t < n) acik[m.f] = 1;
+    sira.forEach((a, j) => { for (const l of LIGLER) {
+      const f = l.k + '.' + a, y = yas(f), simdiki = a === ay;
+      const sure = !z[f] ? 0 : simdiki ? (zorla ? 0 : 10 * DAK) : a < ay && !acik[f] ? 7 * 24 * SAAT : zorla ? SAAT : 12 * SAAT;
+      if (!z[f] || y > sure) r.push([simdiki ? 0 : 2 + j, () => this.ayAl(l.k, a)]);
+    } });
+    for (const id of fav) if (!id.startsWith('ts') && yas('t.' + id) > (zorla ? 5 * DAK : 2 * SAAT)) r.push([3, () => this.takimAl(id)]);
+    return r.sort((p, q) => p[0] - q[0]).map(x => x[1]);
+  }
+  // Kupa kaynağı yalnız sıradaki ve son maçı verir: açıldıkça birikir. Oynanan kupa maçı varken sık sorulur.
+  // İkincil kaynaktır ve sık sorguda reddeder: ana veriden sonra, tek tek; hatası sayfayı "bağlantı yok" yapmaz.
+  async kupalar(fav, zorla) {
+    const n = this.simdi(), oyun = Object.values(this.d.m).some(m => m.l === 'tur.cup' && m.s !== 'post' && m.s !== 'ert' && m.t < n && m.t > n - 6 * SAAT);
+    const l = fav.filter(i => TR_KUPA[i] && n - (this.d.z['k.' + i] || 0) > (oyun ? 4 * DAK : zorla ? 20 * DAK : 3 * SAAT));
+    if (!l.length) return; await this.kos(l.map(i => () => this.kupaAl(i)), 1); this.kaydet(); this.degisti();
+  }
+  async kos(isler, ayni) {
+    let hata = 0; const q = [...isler]; let son = Date.now();
+    const isci = async () => { while (q.length) { const f = q.shift(); try { await f(); } catch (_) { hata++; } this.yuk = Math.max(0, this.yuk - 1); if (Date.now() - son > 350) { son = Date.now(); this.degisti(); } } };
+    await Promise.all(Array.from({ length: ayni }, isci)); return hata;
+  }
+  yenile(fav, zorla) {
+    if (this.is) { this.tekrar = [fav, zorla]; return this.is; }
+    this.is = (async () => {
+      const g = this.gerekenler(fav, zorla); this.yuk = g.length; if (g.length) this.degisti();
+      let h = await this.kos(g, 6);
+      if (Object.keys(this.d.m).length) try { await this.gunAl(espnGunu(this.simdi())); } catch (_) { h++; }
+      this.hata = h; if (!h) this.d.son = this.simdi();
+      this.kaydet(); this.yuk = 0; this.degisti();
+      await this.kupalar(fav, zorla);
+    })().finally(() => { this.is = null; const t = this.tekrar; this.tekrar = null; if (t) this.yenile(...t); });
+    return this.is;
+  }
+  async canli() { if (this.is || !this.canliMi()) return false; try { await this.gunAl(espnGunu(this.simdi())); this.hata = 0; this.d.son = this.simdi(); } catch (_) { this.hata = 1; } this.kaydet(); this.degisti(); return true; }
+  async dunyaKupasi() { const e = DK_AYLAR.filter(a => !this.d.z['fifa.world.' + a]); if (!e.length) return; this.hata = await this.kos(e.map(a => () => this.ayAl('fifa.world', a)), 2); this.kaydet(); this.degisti(); }
+  // Eski sezonun maçları ve kullanılmayan kayıtlar birikmesin.
+  kaydet() {
+    const n = this.simdi(), a = sezonAylari(new Date(n))[0], bas = Date.UTC(+a.slice(0, 4), +a.slice(4) - 2, 1);
+    for (const i in this.d.m) if (this.d.m[i].t < bas && this.d.m[i].l !== 'fifa.world') delete this.d.m[i];
+    this.sakla(this.d);
+  }
+}
+const ligAdi = k => { const l = LIGLER.find(x => x.k === k); return (l && l.kisa) || KUPA[k] || MILLI[k] || ''; };
+kok.Veri = { LIGLER, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
+if (typeof module !== 'undefined') module.exports = kok.Veri;
+})(typeof window !== 'undefined' ? window : globalThis);
