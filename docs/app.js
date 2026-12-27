@@ -184,7 +184,10 @@ function buyuk(m, sayfa) {
   const t = i => sayfa ? `<button data-takim="${esc(i)}">${arma(i)}${ad(i)}</button>` : `<div>${arma(i)}${ad(i)}</div>`;
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
-function altBilgi() {
+// Bu satırı deploy.sh yazar; elle değiştirme.
+const SURUM = '27 Aralık 22.02';
+const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
+function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
   if (K.hata && K.d.son) return `<div class="durum">Bağlantı yok ya da eksik. Son yenileme: ${g(K.d.son, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div>`;
   return K.d.son ? `<div class="durum">Son yenileme: ${g(K.d.son, { hour: '2-digit', minute: '2-digit' })}</div>` : '';
