@@ -70,6 +70,7 @@ struct MAFutbolApp: App {
         .defaultSize(width: 860, height: 1000)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .appSettings) { Button("Ayarlar…") { sayfa.calistir("Futbol.ayarlar()") }.keyboardShortcut(",") }
             CommandMenu("Futbol") {
                 ForEach(Array(sekmeler.enumerated()), id: \.offset) { i, s in
                     Button(s.0) { sayfa.calistir("Futbol.sekme('\(s.1)')") }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))

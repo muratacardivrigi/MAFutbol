@@ -292,29 +292,29 @@ class Kaynak {
   }
 }
 // Takvim uyarıları (yalnız Mac'te seçilir). mac/takim/lig: kimlik → [kaç dakika önce, …]; maçta [] = bu maç için kapalı.
-// fav: favori takımların bütün maçları. gun: { s: saat, k: 'fav' | 'hepsi' } → her maç günü "Bugün …" özeti.
+// fav / favlig: favori takımların / favori liglerin bütün maçları. gun: { s: saat, k: 'fav' | 'lig' (takımlar + favori ligler) | 'hepsi' } → her maç günü "Bugün …" özeti.
 function zilTemiz(z) {
   const sure = x => [...new Set((Array.isArray(x) ? x : [x]).filter(n => Number.isInteger(n) && n >= 0 && n <= 10080))].sort((a, b) => b - a);
-  const r = { mac: {}, takim: {}, lig: {}, fav: sure(z && z.fav), gun: null }, g = z && z.gun;
+  const r = { mac: {}, takim: {}, lig: {}, fav: sure(z && z.fav), favlig: sure(z && z.favlig), gun: null }, g = z && z.gun;
   for (const t of ['mac', 'takim', 'lig']) for (const k in (z && z[t]) || {}) { const v = z[t][k], l = sure(v); if (l.length || (t === 'mac' && (v === -1 || (Array.isArray(v) && !v.length)))) r[t][k] = l; }
-  if (g && Number.isInteger(g.s) && g.s >= 0 && g.s < 24) r.gun = { s: g.s, k: g.k === 'hepsi' ? 'hepsi' : 'fav' };
+  if (g && Number.isInteger(g.s) && g.s >= 0 && g.s < 24) r.gun = { s: g.s, k: ['lig', 'hepsi'].includes(g.k) ? g.k : 'fav' };
   return r;
 }
-// Öncelik: maçın kendi seçimi, takımınki (iki takım da seçiliyse ikisi birden), favoriler, lig.
-function uyariSure(m, zil, fav, kendi = true) {
+// Öncelik: maçın kendi seçimi, takımınki (iki takım da seçiliyse ikisi birden), favori takımlar, lig, favori ligler.
+function uyariSure(m, zil, fav, favLig, kendi = true) {
   if (kendi && zil.mac[m.i]) return zil.mac[m.i];
   const t = [...(zil.takim[m.h] || []), ...(zil.takim[m.a] || [])];
   if (t.length) return [...new Set(t)].sort((a, b) => b - a);
-  return zil.fav.length && (fav.has(m.h) || fav.has(m.a)) ? zil.fav : zil.lig[m.l] || [];
+  return zil.fav.length && (fav.has(m.h) || fav.has(m.a)) ? zil.fav : zil.lig[m.l] || (favLig.has(m.l) ? zil.favlig : []);
 }
 // Takvime yazılacaklar: başlamamış ve saati belli maçlar, sonra günlük özetler.
-function uyariListesi(maclar, T, zil, fav, simdi) {
+function uyariListesi(maclar, T, zil, fav, favLig, simdi) {
   const l = maclar.filter(m => m.s === 'pre' && !m.b && m.t > simdi && T[m.h] && T[m.a]).sort((a, b) => a.t - b.t || (a.i < b.i ? -1 : 1));
   const ad = m => T[m.h].n + ' - ' + T[m.a].n, r = [];
-  for (const m of l) { const dk = uyariSure(m, zil, fav); if (dk.length) r.push({ i: m.i, t: m.t, dk, ad: ad(m), not: (LIGLER.find(x => x.k === m.l) || { ad: ligAdi(m.l) }).ad, yer: m.st || '', sure: 120 }); }
+  for (const m of l) { const dk = uyariSure(m, zil, fav, favLig); if (dk.length) r.push({ i: m.i, t: m.t, dk, ad: ad(m), not: (LIGLER.find(x => x.k === m.l) || { ad: ligAdi(m.l) }).ad, yer: m.st || '', sure: 120 }); }
   if (zil.gun) {
     const gun = new Map(), saat = t => { const x = new Date(t); return iki(x.getHours()) + ':' + iki(x.getMinutes()); };
-    for (const m of l) if (fav.has(m.h) || fav.has(m.a) || (zil.gun.k === 'hepsi' && LIGLER.some(x => x.k === m.l))) { const x = new Date(m.t), k = new Date(x.getFullYear(), x.getMonth(), x.getDate(), zil.gun.s).getTime(); if (k > simdi) gun.set(k, [...(gun.get(k) || []), m]); }
+    for (const m of l) if (fav.has(m.h) || fav.has(m.a) || (zil.gun.k === 'lig' && favLig.has(m.l)) || (zil.gun.k === 'hepsi' && LIGLER.some(x => x.k === m.l))) { const x = new Date(m.t), k = new Date(x.getFullYear(), x.getMonth(), x.getDate(), zil.gun.s).getTime(); if (k > simdi) gun.set(k, [...(gun.get(k) || []), m]); }
     for (const [t, g] of gun) {
       const x = new Date(t), sat = m => saat(m.t) + ' ' + ad(m), one = [...g].sort((a, b) => (fav.has(b.h) || fav.has(b.a)) - (fav.has(a.h) || fav.has(a.a)) || a.t - b.t).slice(0, 3).sort((a, b) => a.t - b.t);
       r.push({ i: `gun-${x.getFullYear()}-${iki(x.getMonth() + 1)}-${iki(x.getDate())}`, t, dk: [0], ad: `Bugün ${g.length} maç: ` + one.map(sat).join(', ') + (g.length > 3 ? ` ve ${g.length - 3} maç daha` : ''), not: g.map(m => sat(m) + ' (' + ligAdi(m.l) + ')').join('\n'), yer: '', sure: 15 });

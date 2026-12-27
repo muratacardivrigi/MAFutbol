@@ -94,3 +94,7 @@ tr[data-takim]{cursor:pointer}
 .yap .sat{padding:12px 14px}.kapat+.kapat{margin-top:8px}
 .surum{padding-top:2px;opacity:.5}
 .kapat.tamam{background:var(--v);color:#0d1117}.saatler{display:flex;gap:7px;padding:8px 0 2px}.saatler .cip{flex:1;padding-inline:0}
+.disli{padding:7px 11px;line-height:0}.disli svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.ust>.sag{flex-wrap:wrap;justify-content:flex-end}.sag>*{white-space:nowrap}
+.slogo{width:32px;height:32px;object-fit:contain;flex:none}.logolar{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.sat .logolar .arma{width:28px;height:28px;padding:4px}.sat>small{flex:none;max-width:45%}
+.ust>.cam{flex:none;white-space:nowrap}

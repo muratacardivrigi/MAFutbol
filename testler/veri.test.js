@@ -105,25 +105,28 @@ test('eşit puan: Süper Lig ve La Liga\'da iki maç da oynandıysa ikili averaj
 
 // --- takvim uyarıları ---
 test('uyarı seçimi: maç > takım > favoriler > lig; birden fazla süre; maçta kapatma', () => {
-  const m = { i: '1', l: 'eng.1', h: 'A', a: 'B' }, F = new Set(['B']), s = (z, kendi) => V.uyariSure(m, V.zilTemiz(z), F, kendi);
+  const m = { i: '1', l: 'eng.1', h: 'A', a: 'B' }, F = new Set(['B']), L = new Set(['eng.1']), s = (z, kendi, l = new Set()) => V.uyariSure(m, V.zilTemiz(z), F, l, kendi);
   is.deepEqual(s({}), []); is.deepEqual(s({ lig: { 'eng.1': [0, 15] } }), [15, 0]); is.deepEqual(s({ fav: [30], lig: { 'eng.1': [15] } }), [30]);
   is.deepEqual(s({ takim: { A: [0, 15], B: [60, 15] }, fav: [30] }), [60, 15, 0]); is.deepEqual(s({ mac: { 1: [] }, takim: { A: [30] } }), []); is.deepEqual(s({ mac: { 1: [] }, takim: { A: [30] } }, false), [30]);
-  is.deepEqual(V.uyariSure(m, V.zilTemiz({ fav: [30] }), new Set(['C'])), []);
+  is.deepEqual(V.uyariSure(m, V.zilTemiz({ fav: [30] }), new Set(['C']), new Set()), []);
+  // favori lig: en son sırada; favori olmayan lige uygulanmaz
+  is.deepEqual(s({ favlig: [0, 15] }, true, L), [15, 0]); is.deepEqual(s({ favlig: [15] }), []); is.deepEqual(s({ favlig: [15], lig: { 'eng.1': [60] } }, true, L), [60]); is.deepEqual(s({ favlig: [15], fav: [30] }, true, L), [30]); is.deepEqual(s({ favlig: [15], mac: { 1: [] } }, true, L), []);
 });
 const UT = { A: { n: 'Arsenal' }, B: { n: 'Hull City' }, C: { n: 'Leeds' } }, um = (i, s, t, ek) => ({ i, s, l: 'eng.1', t, h: 'A', a: 'B', ...ek });
 test('uyarı listesi: başlamış, saati belirsiz, ertelenmiş ve geçmiş maç takvime yazılmaz', () => {
   const m = (i, s, t, ek) => um(i, s, SIMDI + t, ek);
-  const l = V.uyariListesi([m('5', 'pre', 9e6, { st: 'Emirates' }), m('1', 'pre', 6e6), m('2', 'pre', 6e6, { b: 1 }), m('3', 'in', -6e5), m('4', 'ert', 6e6), m('6', 'pre', -6e4), m('7', 'pre', 6e6, { h: 'yok' })], UT, V.zilTemiz({ takim: { A: [15, 0] } }), new Set(), SIMDI);
+  const l = V.uyariListesi([m('5', 'pre', 9e6, { st: 'Emirates' }), m('1', 'pre', 6e6), m('2', 'pre', 6e6, { b: 1 }), m('3', 'in', -6e5), m('4', 'ert', 6e6), m('6', 'pre', -6e4), m('7', 'pre', 6e6, { h: 'yok' })], UT, V.zilTemiz({ takim: { A: [15, 0] } }), new Set(), new Set(), SIMDI);
   is.deepEqual(l.map(x => x.i), ['1', '5']); is.deepEqual(l[1], { i: '5', t: SIMDI + 9e6, dk: [15, 0], ad: 'Arsenal - Hull City', not: 'Premier League', yer: 'Emirates', sure: 120 });
 });
 test('günün maçları: maç günü başına tek özet, saati geçen gün yazılmaz, kapsam seçilir', () => {
   const t = (g, s) => new Date(2027, 0, g, s).getTime(), simdi = t(2, 11), M = [um('1', 'pre', t(2, 20)), um('2', 'pre', t(3, 22)), um('3', 'pre', t(3, 15), { h: 'C', a: 'B' }), um('4', 'pre', t(4, 18), { h: 'C', a: 'B' }), um('5', 'pre', t(3, 12), { h: 'C', a: 'B' }), um('6', 'pre', t(3, 13), { h: 'C', a: 'B' })];
-  const o = k => V.uyariListesi(M, UT, V.zilTemiz({ gun: { s: 10, k } }), new Set(['A']), simdi);
+  const o = (k, l = []) => V.uyariListesi(M, UT, V.zilTemiz({ gun: { s: 10, k } }), new Set(['A']), new Set(l), simdi);
   is.deepEqual(o('fav').map(x => [x.i, x.t, x.ad, x.dk, x.sure]), [['gun-2027-01-03', t(3, 10), 'Bugün 1 maç: 22:00 Arsenal - Hull City', [0], 15]]);
+  is.equal(o('lig').length, 1); is.deepEqual(o('lig', ['eng.1']), o('hepsi')); is.equal(o('lig', ['esp.1'])[0].ad, o('fav')[0].ad);
   is.deepEqual(o('hepsi').map(x => x.i), ['gun-2027-01-03', 'gun-2027-01-04']); is.equal(o('hepsi')[0].ad, 'Bugün 4 maç: 12:00 Leeds - Hull City, 13:00 Leeds - Hull City, 22:00 Arsenal - Hull City ve 1 maç daha'); is.equal(o('hepsi')[0].not.split('\n').length, 4);
 });
 test('bozuk ve eski biçimdeki uyarı kaydı düzeltilir', () => {
-  const bos = { mac: {}, takim: {}, lig: {}, fav: [], gun: null }; is.deepEqual(V.zilTemiz(null), bos); is.deepEqual(V.zilTemiz({ gun: { s: 99 }, fav: 'x', lig: 5 }), bos);
+  const bos = { mac: {}, takim: {}, lig: {}, fav: [], favlig: [], gun: null }; is.deepEqual(V.zilTemiz(null), bos); is.deepEqual(V.zilTemiz({ gun: { s: 99 }, fav: 'x', lig: 5 }), bos);
   is.deepEqual(V.zilTemiz({ mac: { 1: -1, 2: 'x', 3: 0 }, takim: { A: -1, B: 15, C: [] }, fav: [0, 15, 15] }), { ...bos, mac: { 1: [], 3: [0] }, takim: { B: [15] }, fav: [15, 0] });
 });
 test('uygulama açık kalırken: canlı puan, maç bitince ve ESPN tablosu güncellenince aynı kalır', async () => {
