@@ -146,3 +146,4 @@ test('favori taşıma metni: gidiş dönüş, bozuk metin ve yabancı değerler'
   is.equal(V.tercihOku('merhaba'), null); is.equal(V.tercihOku(null), null); is.equal(V.tercihOku('MAFutbol favoriler: abc | xyz.9'), null); is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,<b> | '), null);
   is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,zz | xyz.9'), { takim: ['432'], lig: [] });
 });
+test('puan tablosunda renk yoksa takımın maçtan gelen rengi korunur', () => { const { k } = kur(() => ({})); k.yazTakim('9', { n: 'A', l: 'x', r: '#112233', r2: '#445566' }); k.yazTakim('9', { n: 'A', l: 'x', r: '#64748b', r2: '#64748b' }); is.deepEqual([k.d.t['9'].r, k.d.t['9'].r2], ['#112233', '#445566']); k.yazTakim('9', { n: 'A', l: 'x', r: '#aa0000', r2: '#bb0000' }); is.equal(k.d.t['9'].r, '#aa0000'); });

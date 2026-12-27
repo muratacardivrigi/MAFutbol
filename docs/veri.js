@@ -84,10 +84,11 @@ function yumusat(x) {
   const f = n => { const k = (n + h * 2) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
   return '#' + f(0) + f(8) + f(4);
 }
+const GRI = '#64748b';
 function renkler(id, c, d) {
   if (RENK[id]) return RENK[id];
   const ok = x => /^[0-9a-f]{6}$/i.test(x || '') && !/^(ffffff|000000)$/i.test(x);
-  const r = ok(c) ? yumusat(c) : ok(d) ? yumusat(d) : '#64748b';
+  const r = ok(c) ? yumusat(c) : ok(d) ? yumusat(d) : GRI;
   return [r, ok(d) ? yumusat(d) : r];
 }
 function takimCoz(t, milli) {
@@ -198,7 +199,7 @@ class Kaynak {
     this.d = d && d.s === 1 && d.m && d.t ? d : bosDepo();
     this.hata = 0; this.is = null; this.yuk = 0;
   }
-  yazTakim(id, t) { const e = this.d.t[id]; if (e && e.u && !t.u) t.u = 1; if (e && !t.l) t.l = e.l; this.d.t[id] = t; }
+  yazTakim(id, t) { const e = this.d.t[id]; if (e && e.u && !t.u) t.u = 1; if (e && !t.l) t.l = e.l; if (e && e.r !== GRI && t.r === GRI) { t.r = e.r; t.r2 = e.r2; } this.d.t[id] = t; } // puan tablosunda renk yok: maçtan gelen korunur
   bul(ad) {
     const s = sade(ad); if (s.length < 4) return null;
     return (((this.d.p['tur.1'] || [])[0] || { r: [] }).r.map(x => x.i)).find(i => { const n = sade(this.d.t[i] && this.d.t[i].n); return n && (n === s || (Math.min(n.length, s.length) > 4 && (n.startsWith(s) || s.startsWith(n)))); }) || null;
