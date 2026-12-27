@@ -147,3 +147,11 @@ test('favori taşıma metni: gidiş dönüş, bozuk metin ve yabancı değerler'
   is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,zz | xyz.9'), { takim: ['432'], lig: [] });
 });
 test('puan tablosunda renk yoksa takımın maçtan gelen rengi korunur', () => { const { k } = kur(() => ({})); k.yazTakim('9', { n: 'A', l: 'x', r: '#112233', r2: '#445566' }); k.yazTakim('9', { n: 'A', l: 'x', r: '#64748b', r2: '#64748b' }); is.deepEqual([k.d.t['9'].r, k.d.t['9'].r2], ['#112233', '#445566']); k.yazTakim('9', { n: 'A', l: 'x', r: '#aa0000', r2: '#bb0000' }); is.equal(k.d.t['9'].r, '#aa0000'); });
+test('Güncelle: her şey yeniden istenir; kaynak bozuksa eldeki maçlar ve tablo durur', async () => {
+  let kip = 'iyi', n = 0; const mac = olay('1', '2026-12-20T17:00Z', tak('A', 'A', { score: '1' }), tak('B', 'B', { score: '0' }), BITTI);
+  const { k, istek } = kur(u => { n++; if (kip === 'bozuk') return new Error('403'); if (kip === 'yarim' && n === 1) return new Error('zaman aşımı'); if (kip === 'bos') return {}; return u.includes('standings') ? { children: [{ name: 'L', standings: { entries: [{ team: { id: 'A', displayName: 'A' }, stats: [] }] } }] } : { events: u.includes('eng.1/scoreboard?dates=202612') ? [mac] : [] }; });
+  await k.yenile([]); const ilk = istek.length; k.d.z['k.432'] = 5; k.d.z['fifa.world.202606'] = 6;
+  is.deepEqual(await k.guncelle([]), { mac: 1, tablo: 4, hata: 0 }); is.equal(istek.length, 2 * ilk); is.equal(k.d.z['k.432'], 5); is.equal(k.d.z['fifa.world.202606'], 6);
+  kip = 'yarim'; n = 0; const r = await k.guncelle([]); is.equal(r.hata, 0); is.equal(r.tablo, 4);
+  for (kip of ['bozuk', 'bos']) { const b = await k.guncelle([]); is.equal(b.mac + b.tablo, 0); is.ok(k.d.m['1']); is.equal(k.d.p['eng.1'].length, 1); }
+});

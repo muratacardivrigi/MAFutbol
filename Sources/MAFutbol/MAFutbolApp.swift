@@ -29,6 +29,7 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate {
 
     override init() {
         let a = WKWebViewConfiguration()
+        a.preferences.inactiveSchedulingPolicy = .none   // görünmezken de takvim denetimi çalışsın
         a.setURLSchemeHandler(SayfaDosyalari(), forURLScheme: SayfaDosyalari.sema)
         a.userContentController.addScriptMessageHandler(MacTakvimi(), contentWorld: .page, name: "takvim")
         gorunum = WKWebView(frame: .zero, configuration: a)
@@ -37,6 +38,7 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate {
         gorunum.allowsBackForwardNavigationGestures = true
         gorunum.underPageBackgroundColor = NSColor(red: 0.05, green: 0.07, blue: 0.09, alpha: 1)
         ac()
+        DistributedNotificationCenter.default().addObserver(forName: ArkaPlan.haber, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.calistir("Futbol.denetle(); 1") } }
     }
     private func ac() { gorunum.load(URLRequest(url: URL(string: "\(SayfaDosyalari.sema)://uygulama/index.html")!)) }
     func calistir(_ js: String) { gorunum.evaluateJavaScript(js, completionHandler: nil) }
@@ -54,7 +56,44 @@ struct SayfaKutusu: NSViewRepresentable {
     func updateNSView(_ v: WKWebView, context: Context) {}
 }
 
+/// Her gün launchd çağırır (deploy.sh kurar): pencere açmadan maç saatlerini yeniler, takvimi düzeltir ve kapanır.
+/// Uygulama zaten açıksa işi ona bırakır; aynı kayıtlara iki süreç birden dokunmaz.
+@MainActor
+final class ArkaPlan: NSObject, NSApplicationDelegate {
+    nonisolated static let haber = Notification.Name("app.mafutbol.denetle")
+    private var sayfa: Sayfa?
+
+    static func calistir() {
+        sleep(15)   // oturum yeni açıldıysa internet gelsin
+        if NSRunningApplication.runningApplications(withBundleIdentifier: "app.mafutbol").contains(where: { $0 != .current }) {
+            DistributedNotificationCenter.default().postNotificationName(haber, object: nil, userInfo: nil, deliverImmediately: true)
+            return yaz("uygulama açık, denetim ona bırakıldı")
+        }
+        let u = NSApplication.shared, d = ArkaPlan(); u.setActivationPolicy(.prohibited); u.delegate = d; withExtendedLifetime(d) { u.run() }
+    }
+    private static func yaz(_ s: String) { print(Date().formatted(.iso8601), s); fflush(stdout) }
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        let s = Sayfa(); sayfa = s
+        Task { try? await Task.sleep(for: .seconds(300)); Self.yaz("süre doldu"); exit(1) }
+        Task {
+            while s.gorunum.isLoading { try? await Task.sleep(for: .milliseconds(200)) }
+            do { let r = try await s.gorunum.callAsyncJavaScript("return JSON.stringify(await Futbol.denetle())", contentWorld: .page); Self.yaz(r as? String ?? "yanıt yok") }
+            catch { Self.yaz("hata: \(error.localizedDescription)"); exit(1) }
+            try? await Task.sleep(for: .seconds(2)); exit(0)   // kayıtlar diske insin
+        }
+    }
+    // Denetim sürerken uygulama açılmak istenirse yerini ona bırakır.
+    func applicationShouldHandleReopen(_ u: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/open"); p.arguments = ["-n", Bundle.main.bundlePath]; try? p.run(); exit(0)
+    }
+}
+
 @main
+enum Giris {
+    @MainActor static func main() { if CommandLine.arguments.contains("--arkaplan") { ArkaPlan.calistir() } else { MAFutbolApp.main() } }
+}
+
 struct MAFutbolApp: App {
     @StateObject private var sayfa = Sayfa()
     private let sekmeler = [("Maçlar", "mac"), ("Takvim", "takvim"), ("Ligler", "lig"), ("Puan Durumu", "puan"), ("Takımlarım", "takim")]

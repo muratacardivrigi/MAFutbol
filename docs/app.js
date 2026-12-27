@@ -56,13 +56,13 @@ async function takvimeYaz() {
   const y = { maclar: l, tam: !K.hata, kaldir: [...tum.map(m => m.i), ...tum.map(m => 'gun-' + key(new Date(m.t)))].filter(i => !v.has(i)) }, im = JSON.stringify([l, y.tam]); if (im === sonYazi) return;
   sonYazi = im; yaz('futbol.takvimVar', dolu);
   try { tkv = await TK.postMessage(y); } catch (_) { tkv = { hata: 'yazma' }; }
-  if (tkv.hata) sonYazi = ''; else { tkv.o = l.filter(m => m.i.startsWith('gun-')).length; tkv.m = l.length - tkv.o; } ciz();
+  if (tkv.hata) sonYazi = ''; else { tkv.o = l.filter(m => m.i.startsWith('gun-')).length; tkv.m = l.length - tkv.o; yaz('futbol.takvimSon', Date.now()); } ciz();
 }
 function tkvYazi() {
   if (!tkv) return '';
   if (tkv.hata === 'izin') return 'Takvim izni yok. Sistem Ayarları → Gizlilik ve Güvenlik → Takvimler bölümünde MAFutbol için Tam Erişim seç, sonra MAFutbol\'u kapatıp aç.';
   if (tkv.hata) return 'Takvime yazılamadı. MAFutbol\'u kapatıp yeniden aç.';
-  return `Takvimde ${tkv.m} maç${tkv.o ? ` ve ${tkv.o} günlük özet` : ''} var` + (tkv.icloud ? '. iPhone ve iPad\'ine iCloud ile gelir.' : ', ama iCloud takvimi bulunamadı: uyarılar yalnız bu Mac\'te gelir.');
+  return `Takvimde ${tkv.m} maç${tkv.o ? ` ve ${tkv.o} günlük özet` : ''} var` + (tkv.icloud ? '. iPhone ve iPad\'ine iCloud ile gelir.' : ', ama iCloud takvimi bulunamadı: uyarılar yalnız bu Mac\'te gelir.') + ` Son denetim: ${g(oku('futbol.takvimSon') || Date.now(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Mac açıkken her gün 09:00\'da kendiliğinden denetlenir.`;
 }
 
 function favLigDegis(k) { if (!FAVLIG.delete(k)) FAVLIG.add(k); yaz('futbol.ligler', [...FAVLIG]); ciz(); takvimeYaz(); }
@@ -83,6 +83,40 @@ function favAl(y) {
   ciz(); return !!t;
 }
 async function favYapistir() { let y; try { y = await navigator.clipboard.readText(); } catch (_) { tasi = 'Aşağıdaki kutuya yapıştır.'; return ciz(); } favAl(y); }
+
+// Yeni sürüm: uygulamaya dönünce yayındaki app.js'in SURUM satırına bakılır; farklıysa sayfa kendini yeniler, kalınan yer korunur.
+// Mac'te sayfa uygulamanın içindedir, orada sürümü kurulum yeniler.
+const YERLI = location.protocol === 'mafutbol:'; let sonBakis = Date.now();
+async function surumBak() {
+  if (YERLI) return null; sonBakis = Date.now();
+  try { const r = await fetch('app.js', { cache: 'no-store' }), v = r.ok && /^const SURUM = '([^']{1,40})';$/m.exec(await r.text()); return v && v[1] !== SURUM ? v[1] : null; } catch (_) { return null; }
+}
+function surumeGec(v, gnc) {
+  const e = oku('futbol.denendi'); if (e && e.v === v && Date.now() - e.t < 10 * 60e3) return false;   // yenileme eskiyi getirdiyse döngüye girme
+  yaz('futbol.denendi', { v, t: Date.now() }); try { sessionStorage.setItem('futbol.don', JSON.stringify({ s, y: scrollY, gnc })); } catch (_) {}
+  location.reload(); return true;
+}
+async function kendiniYenile() {
+  if (YERLI || document.hidden || Date.now() - sonBakis < 60e3) return;
+  const t = Date.now(), v = await surumBak(); if (v && Date.now() - t < 5000 && !document.hidden && !acikMac && !acikZil && s.sekme !== 'ekle' && !guncelleniyor) surumeGec(v);
+}
+// Ayarlar → Güncelle
+let gnc = '', guncelleniyor = false;
+async function hepsiniGuncelle(surumTamam) {
+  if (guncelleniyor) return; guncelleniyor = true; gnc = ''; ciz();
+  const v = surumTamam ? null : await surumBak(); if (v && surumeGec(v, 1)) return;
+  const r = await K.guncelle(FAV); guncelleniyor = false;
+  gnc = !r.mac && !r.tablo ? 'Maç bilgisi alınamadı. İnternetin çalışıyorsa maç kaynağı bozulmuş ya da değişmiş olabilir. Eldeki bilgiler duruyor. Bir saat sonra yeniden dene, düzelmezse Claude\'a “maç kaynağı bozuldu” yaz.'
+    : r.hata || !r.mac || !r.tablo ? 'Bir kısmı alınamadı. Eldeki bilgiler duruyor, birazdan yeniden dene.'
+    : `Tamam: ${r.mac} maç ve ${r.tablo} puan tablosu yenilendi.` + (v ? ' Uygulamanın yeni sürümü birkaç dakika sonra gelecek.' : '');
+  ciz(); takvimeYaz();
+}
+// Mac'in günlük takvim denetimi buradan çağırır: maç saatleri yenilenir, takvim yeniden yazılır. İnternet yoksa birkaç kez denenir.
+async function denetle() {
+  await K.bitsin();
+  for (let i = 0; i < 3; i++) { await K.yenile(FAV); await K.bitsin(); if (!K.hata) break; await new Promise(r => setTimeout(r, 30e3)); }
+  sonYazi = ''; await takvimeYaz(); return { hata: K.hata, takvim: tkv ? tkv.hata || 'tamam' : 'uyarı yok', mac: (tkv && tkv.m) || 0, ozet: (tkv && tkv.o) || 0 };
+}
 
 const resim = (l, w) => l && l.startsWith('https://') ? l + '/small' : l ? 'https://a.espncdn.com/combiner/i?img=/i/' + encodeURI(l) + `&w=${w}&h=${w}` : '';
 const img = (i, c = '') => T[i] && T[i].l ? `<img ${c ? `class="${c}"` : ''} alt="" decoding="sync" src="${esc(resim(T[i].l, 144))}">` : `<span ${c ? `class="${c}"` : ''}></span>`;
@@ -186,6 +220,7 @@ const E = {
     let h = `<div class="ust">${geri()}<h1 class="kucuk">Ayarlar</h1></div>` + kart('★ Favori takımlar', [`<button class="sat" data-git="ekle"><span>${FAV.length} takım seçili<div class="logolar">${f.map(i => arma(i)).join('')}</div></span><small>Değiştir ›</small></button>`])
       + kart('★ Favori ligler', LIGLER.map(x => `<button class="sat ${FAVLIG.has(x.k) ? 'acik' : ''}" data-favlig="${x.k}"><img class="slogo" alt="" src="${esc(resim(x.logo, 80))}">${esc(x.ad)}<i>${FAVLIG.has(x.k) ? '★' : '+'}</i></button>`));
     h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar ve ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
+    h += `<div class="kart"><div class="kb">Güncelle</div><div class="durum sol">Skorlar${YERLI ? '' : ' ve uygulama'} kendiliğinden yenilenir. Bir şey eksik ya da takılı görünürse buna dokun: ${YERLI ? '' : 'yeni sürüme bakılır, '}bütün maçlar ve puan tabloları baştan alınır.</div><div class="saatler"><button class="cip" data-guncelle="1" ${guncelleniyor ? 'disabled' : ''}>${guncelleniyor ? 'Güncelleniyor…' : 'Şimdi güncelle'}</button></div>${gnc ? `<div class="durum">${esc(gnc)}</div>` : ''}</div>`;
     if (!TK) return h + kart('🔔 Uyarılar', ['<div class="durum">Uyarılar Mac\'teki MAFutbol\'un Ayarlar sayfasında kurulur, bu cihaza Takvim uygulamasından gelir.</div>']) + altBilgi();
     h += kart('🔔 Genel uyarılar', [genel('fav', 'Favori takımlarımın bütün maçları', FAV.length + ' takım'), genel('favlig', 'Favori liglerimin bütün maçları', ligler || 'Önce yukarıdan favori lig seç'),
       `<button class="sat" data-zil="gun:"><span>Günün maçları<br><em>Maç olan günlerde “Bugün şu maçlar var”</em></span><small>${ZIL.gun ? 'Saat ' + String(ZIL.gun.s).padStart(2, '0') + ':00<br>' + GUNK[ZIL.gun.k] : 'Kapalı'}</small></button>`]);
@@ -235,7 +270,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '27 Aralık 23.00';
+const SURUM = '27 Aralık 23.20';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -279,7 +314,7 @@ function ciz(yukari) {
 }
 // Geri gitme tarayıcı geçmişiyle: iPhone'da kenardan kaydırma da çalışır.
 const kok = () => s.sekme in SEKME ? SEKME[s.sekme] || s.kok : s.sekme;
-function git(y) { tasi = ''; history.replaceState({ s, y: scrollY }, ''); s = { ...s, kok: kok(), bolum: undefined, adet: undefined, ligB: undefined, ...y }; acikMac = null; duzen = false; arama = ''; history.pushState({ s, y: 0 }, ''); ciz(1); }
+function git(y) { tasi = gnc = ''; history.replaceState({ s, y: scrollY }, ''); s = { ...s, kok: kok(), bolum: undefined, adet: undefined, ligB: undefined, ...y }; acikMac = null; duzen = false; arama = ''; history.pushState({ s, y: 0 }, ''); ciz(1); }
 function guncelle(y, yukari) { s = { ...s, ...y }; history.replaceState({ s, y: scrollY }, ''); ciz(yukari); }
 addEventListener('popstate', e => { acikMac = acikZil = null; if (e.state && e.state.s && E[e.state.s.sekme]) { s = e.state.s; ciz(); scrollTo(0, e.state.y || 0); } });
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -313,6 +348,7 @@ document.addEventListener('click', e => {
   else if (d.git === 'ayar') git({ sekme: 'ayar' });
   else if (d.favlig) favLigDegis(d.favlig);
   else if (d.tasi) d.tasi === 'kopyala' ? favKopyala() : favYapistir();
+  else if (d.guncelle) hepsiniGuncelle();
   else if (d.bolum) guncelle({ bolum: d.bolum, adet: undefined });
   else if (d.mac) macAc(d.mac);
   else if (d.takim) git({ sekme: 'takimIci', takimK: d.takim });
@@ -329,12 +365,15 @@ function uyan() {
   if (bugun() !== sonGun) { const eski = sonGun; sonGun = bugun(); if (s.gun === eski) s.gun = sonGun; }
   hazirla(); ciz(); K.yenile(FAV);
 }
-document.addEventListener('visibilitychange', uyan); addEventListener('online', uyan);
+document.addEventListener('visibilitychange', () => { uyan(); kendiniYenile(); }); addEventListener('online', uyan);
 setInterval(() => { if (!document.hidden) K.canli(); }, 30e3);
 setInterval(() => { if (!document.hidden) uyan(); }, 5 * 60e3);
-window.Futbol = { sekme, ayarlar: () => { if (s.sekme !== 'ayar') git({ sekme: 'ayar' }); }, yenile: () => K.yenile(FAV, true) };   // Mac menüsü buradan çağırır
+window.Futbol = { sekme, ayarlar: () => { if (s.sekme !== 'ayar') git({ sekme: 'ayar' }); }, yenile: () => K.yenile(FAV, true), denetle };   // Mac menüsü buradan çağırır
 if (location.protocol === 'mafutbol:') document.body.classList.add('masaustu');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+let don = null; try { don = JSON.parse(sessionStorage.getItem('futbol.don')); sessionStorage.removeItem('futbol.don'); } catch (_) {}
+if (don && don.s && E[don.s.sekme]) s = don.s; else don = null;
 history.replaceState({ s, y: 0 }, '');
-hazirla(); ciz(1); K.yenile(FAV);
+hazirla(); ciz(1); if (don) scrollTo(0, don.y || 0);
+if (don && don.gnc) hepsiniGuncelle(1); else K.yenile(FAV);
 })();

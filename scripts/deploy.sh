@@ -17,4 +17,20 @@ cp .build/release/MAFutbol "$APP/Contents/MacOS/"; cp Info.plist "$APP/Contents/
 cp docs/index.html docs/stil.css docs/veri.js docs/app.js docs/manifest.webmanifest docs/simge-180.png "$APP/Contents/Resources/web/"
 codesign --force --deep --sign "$SIGN_ID" "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
-open "$APP"; echo "MAFutbol kuruldu."
+open "$APP"
+# Günlük takvim denetimi: her gün 09:00'da ve oturum açılınca (Mac uykudaysa uyanınca).
+AD="app.mafutbol.takvim"; P="$HOME/Library/LaunchAgents/$AD.plist"; mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+cat > "$P" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>$AD</string>
+<key>ProgramArguments</key><array><string>$APP/Contents/MacOS/MAFutbol</string><string>--arkaplan</string></array>
+<key>AssociatedBundleIdentifiers</key><string>app.mafutbol</string>
+<key>RunAtLoad</key><true/>
+<key>StartCalendarInterval</key><dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+<key>StandardOutPath</key><string>$HOME/Library/Logs/MAFutbol.log</string>
+</dict></plist>
+PL
+plutil -lint -s "$P"; launchctl bootout "gui/$(id -u)/$AD" 2>/dev/null || true; sleep 1; launchctl bootstrap "gui/$(id -u)" "$P"
+echo "MAFutbol kuruldu."

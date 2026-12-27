@@ -197,7 +197,7 @@ class Kaynak {
     this.al = al; this.sakla = sakla || (() => {}); this.degisti = degisti || (() => {}); this.simdi = simdi || (() => Date.now());
     let d = null; try { d = oku && oku(); } catch (_) {}
     this.d = d && d.s === 1 && d.m && d.t ? d : bosDepo();
-    this.hata = 0; this.is = null; this.yuk = 0;
+    this.hata = 0; this.is = null; this.yuk = 0; this.say = { mac: 0, tablo: 0 };
   }
   yazTakim(id, t) { const e = this.d.t[id]; if (e && e.u && !t.u) t.u = 1; if (e && !t.l) t.l = e.l; if (e && e.r !== GRI && t.r === GRI) { t.r = e.r; t.r2 = e.r2; } this.d.t[id] = t; } // puan tablosunda renk yok: maçtan gelen korunur
   bul(ad) {
@@ -216,13 +216,14 @@ class Kaynak {
   async ayAl(lig, ay) {
     const d = await this.al(`${ESPN}${lig}/scoreboard?dates=${ay}&limit=300`), f = lig + '.' + ay, yeni = new Set();
     for (const e of d.events || []) { const m = macCoz(e, lig, (i, t) => this.yazTakim(i, t)); if (m) { m.f = f; this.koy(m); yeni.add(m.i); } }
+    this.say.mac += yeni.size;
     // Boş yanıt arıza olabilir: eldeki maçlar ancak dolu yanıtta ayıklanır.
     if (yeni.size) for (const i in this.d.m) if (this.d.m[i].f === f && !yeni.has(i)) delete this.d.m[i];
     this.d.z[f] = this.simdi();
   }
   async tabloAl(lig) {
     const g = tabloCoz(await this.al(`${TABLO}${lig}/standings`), (i, t) => this.yazTakim(i, t));
-    if (g.length) this.d.p[lig] = g; this.d.z['p.' + lig] = this.simdi();
+    if (g.length) { this.d.p[lig] = g; this.say.tablo++; } this.d.z['p.' + lig] = this.simdi();
   }
   async takimAl(id) {
     const [g, s] = await Promise.all([this.al(`${ESPN}all/teams/${id}/schedule`), this.al(`${ESPN}all/teams/${id}/schedule?fixture=true`)]);
@@ -282,6 +283,16 @@ class Kaynak {
       await this.kupalar(fav, zorla);
     })().finally(() => { this.is = null; const t = this.tekrar; this.tekrar = null; if (t) this.yenile(...t); });
     return this.is;
+  }
+  // Süren yenileme (ve ardına eklenen) bitene kadar bekler.
+  async bitsin() { while (this.is) await this.is; }
+  // Ayarlar → Güncelle: her şey yeniden istenir, alınamayan bir kez daha denenir. Eldeki maçlar silinmez; kaynak bozuksa eski bilgi durur.
+  // Kupa kaynağı sık sorguda reddettiği için onun süresine dokunulmaz.
+  async guncelle(fav) {
+    await this.bitsin(); this.say = { mac: 0, tablo: 0 };
+    for (const k in this.d.z) if (!/^(k\.|fifa\.world)/.test(k)) delete this.d.z[k];
+    await this.yenile(fav, true); await this.bitsin(); if (this.hata) { await this.yenile(fav); await this.bitsin(); }
+    return { ...this.say, hata: this.hata };
   }
   async canli() { if (this.is || !this.canliMi()) return false; try { await this.gunAl(espnGunu(this.simdi())); this.hata = 0; this.d.son = this.simdi(); } catch (_) { this.hata = 1; } this.kaydet(); this.degisti(); return true; }
   async dunyaKupasi() { const e = DK_AYLAR.filter(a => !this.d.z['fifa.world.' + a]); if (!e.length) return; this.hata = await this.kos(e.map(a => () => this.ayAl('fifa.world', a)), 2); this.kaydet(); this.degisti(); }
