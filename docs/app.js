@@ -213,6 +213,12 @@ function puanTablo(x) {
   const h = gr.map(q => `<table><tr><th></th><th style="text-align:left">Takım</th><th>O</th><th class="gizle">G</th><th class="gizle">B</th><th class="gizle">M</th><th>Av</th><th>P</th></tr>${q.r.map(satir).join('')}</table>`).join('');
   return h ? `<div class="kart lig" style="--a:${x.a};--b:${x.b}">${h}<div class="lej">${Object.entries(gor).map(([a, b]) => `<span><i style="background:${b}"></i>${a}</span>`).join('')}</div></div>` : bekle();
 }
+// Fikstürde her gün ayrı renkte bir kutu: renkler sırayla döner, art arda iki gün hiç aynı olmaz.
+const GUNR = ['#2563eb', '#b45309', '#15803d', '#be185d', '#0e7490', '#b91c1c', '#6d28d9', '#4d7c0f'];
+function gunKutulari(l) {
+  const g = []; for (const m of l) { const k = key(new Date(m.t)); if (!g.length || g[g.length - 1].k !== k) g.push({ k, l: [] }); g[g.length - 1].l.push(m); }
+  return g.map((x, i) => `<div class="gunk" style="--g:${GUNR[i % GUNR.length]}"><div class="gunb">${gunAd(x.l[0].t)}<span>${x.l.length} maç</span></div>${x.l.map(m => mac(m)).join('')}</div>`).join('');
+}
 // Ligin bütün maçları: önce sıradakiler (oynanan en üstte), öbür düğmede sonuçlar. Uzun liste parça parça açılır.
 function fikstur(k) {
   const l = M.filter(m => m.l === k), bit = l.filter(m => m.s === 'post').reverse(), kal = [...l.filter(m => m.s === 'in'), ...l.filter(m => m.s === 'pre' || (m.s === 'ert' && m.t > Date.now() - 3 * 864e5))];
@@ -220,7 +226,7 @@ function fikstur(k) {
   const f = s.bolum || (kal.length ? 'fikstur' : 'sonuc'), y = f === 'sonuc' ? bit : kal; let n = Math.min(s.adet || 40, y.length);
   while (n < y.length && key(new Date(y[n].t)) === key(new Date(y[n - 1].t))) n++;   // gün ortadan bölünmesin
   return `<div class="cipler ince"><button class="cip ${f === 'fikstur' ? 'sec' : ''}" data-bolum="fikstur">Sıradaki maçlar (${kal.length})</button><button class="cip ${f === 'sonuc' ? 'sec' : ''}" data-bolum="sonuc">Sonuçlar (${bit.length})</button></div>`
-    + (gunlu(y.slice(0, n), 0) || '<div class="bos">Şimdilik maç yok.</div>') + (n < y.length ? `<button class="kapat" data-adet="${n + 40}">Daha fazla göster (${y.length - n})</button>` : '') + altBilgi();
+    + (gunKutulari(y.slice(0, n)) || '<div class="bos">Şimdilik maç yok.</div>') + (n < y.length ? `<button class="kapat" data-adet="${n + 40}">Daha fazla göster (${y.length - n})</button>` : '') + altBilgi();
 }
 function kalan(m) { const f = m.t - Date.now(), gn = Math.round((new Date(m.t).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); if (gn > 0) return gn === 1 ? ['Yarın', ''] : [gn + ' gün', 'kaldı']; if (m.b) return ['Bugün', '']; if (f <= 0) return ['Başlıyor', '']; const st = Math.floor(f / 36e5); return st ? [st + ' saat', 'kaldı'] : [Math.max(1, Math.round(f / 6e4)) + ' dk', 'kaldı']; }
 function buyuk(m, sayfa) {
@@ -229,7 +235,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '27 Aralık 22.39';
+const SURUM = '27 Aralık 22.49';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;

@@ -100,3 +100,5 @@ tr[data-takim]{cursor:pointer}
 .ust>.cam{flex:none;white-space:nowrap}
 .durum.sol{text-align:left;padding:0 6px 6px}#yapis{margin:10px 0 2px}
 .ince .cip{padding:7px 13px;font-size:13px}.ince{margin-bottom:0}
+.gunk{border-radius:24px;padding:0 8px 8px;margin-top:14px;overflow:hidden;background:color-mix(in srgb,var(--g) 38%,#0d1117)}
+.gunb{display:flex;align-items:center;justify-content:space-between;margin:0 -8px;padding:10px 16px;background:var(--g);font-weight:800;font-size:15px}.gunb span{font-size:13px;opacity:.85}
