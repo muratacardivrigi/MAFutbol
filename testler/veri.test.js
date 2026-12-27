@@ -102,3 +102,39 @@ test('eşit puan: Süper Lig ve La Liga\'da iki maç da oynandıysa ikili averaj
   const l = [sat('B', 1, 9, 5, 0, 4, 9, 20), sat('C', 2, 9, 5, 0, 4, 2, 12)], m1 = oyun(1, 'C', 'B', 1, 0), m2 = oyun(2, 'B', 'C', 0, 0), s = (lig, m) => V.esitSirala(l, lig, m).map(e => e.i).join('');
   is.equal(s('tur.1', [m1, m2]), 'CB'); is.equal(s('esp.1', [m1, m2]), 'CB'); is.equal(s('tur.1', [m1]), 'BC'); is.equal(s('eng.1', [m1, m2]), 'BC');
 });
+
+// --- takvim uyarıları ---
+test('uyarı seçimi: maç > takım > favoriler > lig; birden fazla süre; maçta kapatma', () => {
+  const m = { i: '1', l: 'eng.1', h: 'A', a: 'B' }, F = new Set(['B']), s = (z, kendi) => V.uyariSure(m, V.zilTemiz(z), F, kendi);
+  is.deepEqual(s({}), []); is.deepEqual(s({ lig: { 'eng.1': [0, 15] } }), [15, 0]); is.deepEqual(s({ fav: [30], lig: { 'eng.1': [15] } }), [30]);
+  is.deepEqual(s({ takim: { A: [0, 15], B: [60, 15] }, fav: [30] }), [60, 15, 0]); is.deepEqual(s({ mac: { 1: [] }, takim: { A: [30] } }), []); is.deepEqual(s({ mac: { 1: [] }, takim: { A: [30] } }, false), [30]);
+  is.deepEqual(V.uyariSure(m, V.zilTemiz({ fav: [30] }), new Set(['C'])), []);
+});
+const UT = { A: { n: 'Arsenal' }, B: { n: 'Hull City' }, C: { n: 'Leeds' } }, um = (i, s, t, ek) => ({ i, s, l: 'eng.1', t, h: 'A', a: 'B', ...ek });
+test('uyarı listesi: başlamış, saati belirsiz, ertelenmiş ve geçmiş maç takvime yazılmaz', () => {
+  const m = (i, s, t, ek) => um(i, s, SIMDI + t, ek);
+  const l = V.uyariListesi([m('5', 'pre', 9e6, { st: 'Emirates' }), m('1', 'pre', 6e6), m('2', 'pre', 6e6, { b: 1 }), m('3', 'in', -6e5), m('4', 'ert', 6e6), m('6', 'pre', -6e4), m('7', 'pre', 6e6, { h: 'yok' })], UT, V.zilTemiz({ takim: { A: [15, 0] } }), new Set(), SIMDI);
+  is.deepEqual(l.map(x => x.i), ['1', '5']); is.deepEqual(l[1], { i: '5', t: SIMDI + 9e6, dk: [15, 0], ad: 'Arsenal - Hull City', not: 'Premier League', yer: 'Emirates', sure: 120 });
+});
+test('günün maçları: maç günü başına tek özet, saati geçen gün yazılmaz, kapsam seçilir', () => {
+  const t = (g, s) => new Date(2027, 0, g, s).getTime(), simdi = t(2, 11), M = [um('1', 'pre', t(2, 20)), um('2', 'pre', t(3, 22)), um('3', 'pre', t(3, 15), { h: 'C', a: 'B' }), um('4', 'pre', t(4, 18), { h: 'C', a: 'B' }), um('5', 'pre', t(3, 12), { h: 'C', a: 'B' }), um('6', 'pre', t(3, 13), { h: 'C', a: 'B' })];
+  const o = k => V.uyariListesi(M, UT, V.zilTemiz({ gun: { s: 10, k } }), new Set(['A']), simdi);
+  is.deepEqual(o('fav').map(x => [x.i, x.t, x.ad, x.dk, x.sure]), [['gun-2027-01-03', t(3, 10), 'Bugün 1 maç: 22:00 Arsenal - Hull City', [0], 15]]);
+  is.deepEqual(o('hepsi').map(x => x.i), ['gun-2027-01-03', 'gun-2027-01-04']); is.equal(o('hepsi')[0].ad, 'Bugün 4 maç: 12:00 Leeds - Hull City, 13:00 Leeds - Hull City, 22:00 Arsenal - Hull City ve 1 maç daha'); is.equal(o('hepsi')[0].not.split('\n').length, 4);
+});
+test('bozuk ve eski biçimdeki uyarı kaydı düzeltilir', () => {
+  const bos = { mac: {}, takim: {}, lig: {}, fav: [], gun: null }; is.deepEqual(V.zilTemiz(null), bos); is.deepEqual(V.zilTemiz({ gun: { s: 99 }, fav: 'x', lig: 5 }), bos);
+  is.deepEqual(V.zilTemiz({ mac: { 1: -1, 2: 'x', 3: 0 }, takim: { A: -1, B: 15, C: [] }, fav: [0, 15, 15] }), { ...bos, mac: { 1: [], 3: [0] }, takim: { B: [15] }, fav: [15, 0] });
+});
+test('uygulama açık kalırken: canlı puan, maç bitince ve ESPN tablosu güncellenince aynı kalır', async () => {
+  let st = CANLI, o = 2, skor = '1', simdi = SIMDI;
+  const satirlar = () => ['A', 'B'].map((i, n) => ({ team: { id: i, displayName: i }, stats: Object.entries(n ? { rank: 2, gamesPlayed: o, losses: o } : { rank: 1, gamesPlayed: o, wins: o, points: 3 * o, pointDifferential: o, pointsFor: o }).map(([name, value]) => ({ name, value })) }));
+  const mac = () => olay('9', '2026-12-27T16:30Z', tak('A', 'A', { score: skor }), tak('B', 'B', { score: '0' }), st), es = ['1', '2'].map(i => olay(i, `2026-12-0${i}T17:00Z`, tak('A', 'A', { score: '1' }), tak('B', 'B', { score: '0' }), BITTI));
+  const k = new V.Kaynak({ simdi: () => simdi, al: async u => u.includes('standings') ? { children: u.includes('eng.1') ? [{ name: 'L', standings: { entries: satirlar() } }] : [] } : { events: u.includes('all/scoreboard') ? [mac()] : u.includes('eng.1/scoreboard?dates=202612') ? [...es, mac()] : [] } });
+  const a = () => { const e = V.canliTablo(k.d.p['eng.1'], Object.values(k.d.m), 'eng.1', simdi)[0].r.find(x => x.i === 'A'); return [e.o, e.p, e.a, !!e.c]; };
+  await k.yenile([]); is.deepEqual(a(), [3, 9, 3, true]);
+  simdi += 3e4; skor = '2'; is.equal(await k.canli(), true); is.deepEqual(a(), [3, 9, 4, true]);
+  simdi += 3e4; st = BITTI; await k.canli(); is.deepEqual(a(), [3, 9, 4, false]);
+  simdi += 3e5; await k.yenile([]); is.deepEqual(a(), [3, 9, 4, false]);
+  o = 3; simdi += 11 * 6e4; await k.yenile([]); is.deepEqual(a().slice(0, 2), [3, 9]);
+});

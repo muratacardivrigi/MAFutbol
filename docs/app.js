@@ -1,7 +1,7 @@
 // Ekran kodu. Veri veri.js'ten gelir; buradaki her metin esc() ile yazılır.
 (() => {
 'use strict';
-const { LIGLER, DK, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, canliTablo } = window.Veri;
+const { LIGLER, DK, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, canliTablo, zilTemiz, uyariSure, uyariListesi } = window.Veri;
 const $ = q => document.querySelector(q), esc = x => String(x ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const g = (d, o) => new Intl.DateTimeFormat('tr-TR', o).format(d);
 const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -9,7 +9,7 @@ const oku = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_)
 const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
 const al = async u => { const c = new AbortController(), z = setTimeout(() => c.abort(), 20000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(z); } };
 
-const K = new Kaynak({ al, oku: () => oku('futbol.veri'), sakla: d => yaz('futbol.veri', d), degisti: () => { hazirla(); ciz(); } });
+const K = new Kaynak({ al, oku: () => oku('futbol.veri'), sakla: d => yaz('futbol.veri', d), degisti: () => { hazirla(); ciz(); takvimeYaz(); } });
 let FAV = oku('futbol.takimlar'); if (!Array.isArray(FAV) || !FAV.every(x => typeof x === 'string')) FAV = [...ILK_FAVORI];
 let B = new Set(FAV), T = K.d.t, M = [], GUN = {};
 const benim = m => B.has(m.h) || B.has(m.a);
@@ -24,7 +24,45 @@ function hazirla() {
   T = K.d.t; M = Object.values(K.d.m).filter(m => T[m.h] && T[m.a] && (anaLig(m.l) || benim(m))).sort((a, b) => a.t - b.t || (a.i < b.i ? -1 : 1));
   GUN = {}; for (const m of M) (GUN[key(new Date(m.t))] ??= []).push(m);
 }
-function favDegis(i) { FAV = B.has(i) ? FAV.filter(x => x !== i) : [...FAV, i]; B = new Set(FAV); yaz('futbol.takimlar', FAV); hazirla(); ciz(); if (B.has(i)) K.yenile(FAV); }
+function favDegis(i) { FAV = B.has(i) ? FAV.filter(x => x !== i) : [...FAV, i]; B = new Set(FAV); yaz('futbol.takimlar', FAV); hazirla(); ciz(); if (B.has(i)) K.yenile(FAV); else takvimeYaz(); }
+
+// --- Takvim uyarıları: yalnız Mac uygulamasında (Takvim'e o yazar, iCloud öbür cihazlara taşır). Sayfada zil görünmez. ---
+const TK = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.takvim;
+let ZIL = zilTemiz(oku('futbol.zil')), acikZil = null, tkv = null, sonYazi = '';
+const SURE = [[1440, '1 gün önce'], [120, '2 saat önce'], [60, '1 saat önce'], [30, '30 dakika önce'], [15, '15 dakika önce'], [0, 'Maç başlarken']];
+const sureAd = n => (SURE.find(x => x[0] === n) || [0, n + ' dakika önce'])[1], sureler = l => l.length ? l.map(sureAd).join('<br>') : 'Uyarı yok';
+const GUNK = { fav: 'Yalnız takımlarım', hepsi: 'Dört ligin bütün maçları' };
+const zilAl = (t, k) => t === 'fav' ? ZIL.fav : t === 'mac' ? (K.d.m[k] ? uyariSure(K.d.m[k], ZIL, B) : []) : ZIL[t][k] || [];
+const zilKisa = l => l.length > 1 ? l.length + ' uyarı' : l.length ? sureAd(l[0]) : 'Uyarı kur';
+const zilli = m => TK && m.s === 'pre' && uyariSure(m, ZIL, B).length > 0;
+const zilDugme = (t, k) => TK ? `<button class="cam zil ${zilAl(t, k).length ? 'acik' : ''}" data-zil="${esc(t + ':' + k)}">🔔 ${zilKisa(zilAl(t, k))}</button>` : '';
+// Pencerede seçilenler "Tamam" denene kadar yalnız acikZil içinde durur.
+function zilAc(x) { const j = x.indexOf(':'), t = x.slice(0, j), k = x.slice(j + 1); acikZil = { t, k, ...(t === 'gun' ? { g: ZIL.gun && { ...ZIL.gun } } : { l: [...zilAl(t, k)] }) }; yaprak(); }
+function zilSec(n) { const l = acikZil.l; acikZil.l = n < 0 ? [] : l.includes(n) ? l.filter(x => x !== n) : [...l, n].sort((a, b) => b - a); yaprak(); }
+function gunSec(x) { const g = acikZil.g || { s: 10, k: 'fav' }; acikZil.g = x === 'yok' ? null : x in GUNK ? { ...g, k: x } : { ...g, s: +x }; yaprak(); }
+function zilKaydet() {
+  const { t, k, l, g } = acikZil, m = K.d.m[k];
+  if (t === 'gun') ZIL.gun = g; else if (t === 'fav') ZIL.fav = l;
+  else if (t === 'mac' ? m && l.join() === uyariSure(m, ZIL, B, false).join() : !l.length) delete ZIL[t][k]; else ZIL[t][k] = l;
+  for (const i in ZIL.mac) if (K.d.m[i] && K.d.m[i].s === 'post') delete ZIL.mac[i];
+  yaz('futbol.zil', ZIL); acikZil = null; ciz(); takvimeYaz();
+}
+async function takvimeYaz() {
+  if (!TK || K.yuk || !K.d.son) return;
+  const dolu = !!(ZIL.gun || ZIL.fav.length || [ZIL.mac, ZIL.takim, ZIL.lig].some(x => Object.keys(x).length)); if (!dolu && !oku('futbol.takvimVar')) return;
+  // Bağlantı eksikse yalnız bilinen maçlar ve özetler kaldırılır: yüklenemeyen maçın uyarısı silinmesin.
+  const tum = Object.values(K.d.m), l = uyariListesi(tum, T, ZIL, B, Date.now()), v = new Set(l.map(m => m.i));
+  const y = { maclar: l, tam: !K.hata, kaldir: [...tum.map(m => m.i), ...tum.map(m => 'gun-' + key(new Date(m.t)))].filter(i => !v.has(i)) }, im = JSON.stringify([l, y.tam]); if (im === sonYazi) return;
+  sonYazi = im; yaz('futbol.takvimVar', dolu);
+  try { tkv = await TK.postMessage(y); } catch (_) { tkv = { hata: 'yazma' }; }
+  if (tkv.hata) sonYazi = ''; else { tkv.o = l.filter(m => m.i.startsWith('gun-')).length; tkv.m = l.length - tkv.o; } ciz();
+}
+function tkvYazi() {
+  if (!tkv) return '';
+  if (tkv.hata === 'izin') return 'Takvim izni yok. Sistem Ayarları → Gizlilik ve Güvenlik → Takvimler bölümünde MAFutbol için Tam Erişim seç, sonra MAFutbol\'u kapatıp aç.';
+  if (tkv.hata) return 'Takvime yazılamadı. MAFutbol\'u kapatıp yeniden aç.';
+  return `Takvimde ${tkv.m} maç${tkv.o ? ` ve ${tkv.o} günlük özet` : ''} var` + (tkv.icloud ? '. iPhone ve iPad\'ine iCloud ile gelir.' : ', ama iCloud takvimi bulunamadı: uyarılar yalnız bu Mac\'te gelir.');
+}
 
 const resim = (l, w) => l && l.startsWith('https://') ? l + '/small' : l ? 'https://a.espncdn.com/combiner/i?img=/i/' + encodeURI(l) + `&w=${w}&h=${w}` : '';
 const img = (i, c = '') => T[i] && T[i].l ? `<img ${c ? `class="${c}"` : ''} alt="" decoding="sync" src="${esc(resim(T[i].l, 144))}">` : `<span ${c ? `class="${c}"` : ''}></span>`;
@@ -34,7 +72,7 @@ const gunAd = t => g(t, { day: 'numeric', month: 'long', weekday: 'long' });
 const durum = m => m.s === 'in' ? (m.e === 'Devre arası' ? m.e : 'Canlı ' + (m.e || '')) : m.s === 'ert' ? 'Ertelendi' : m.p ? `Pen. ${m.p}` : m.uz ? 'Uzatmada bitti' : 'Bitti';
 
 function mac(m, lig) {
-  const b = m.s === 'post', c = m.s === 'in', L = lig ? `<small>${esc(ligAdi(m.l))}</small>` : '';
+  const b = m.s === 'post', c = m.s === 'in', L = lig || zilli(m) ? `<small>${zilli(m) ? '🔔 ' : ''}${lig ? esc(ligAdi(m.l)) : ''}</small>` : '';
   const o = b || c ? `<div class="or ${c ? 'can' : ''}"><b>${m.x} - ${m.y}</b><small>${esc(durum(m))}</small>${L}</div>`
     : `<div class="or">${m.s === 'ert' ? '<small>Ertelendi</small>' : m.b ? '<small>Saati belli değil</small>' : `<b>${saat(m)}</b>`}${L}</div>`;
   const p = m.p ? m.p.split('-').map(Number) : null, hy = b && (p ? p[0] < p[1] : m.x < m.y), ay = b && (p ? p[1] < p[0] : m.y < m.x);
@@ -88,7 +126,7 @@ const E = {
   },
   ligIci() {
     const dk = s.ligK === 'fifa.world', x = dk ? DK : LIGLER.find(l => l.k === s.ligK), t = dk ? dkTakim() : takimlar(x.k);
-    let h = `<div class="ust">${geri()}<div class="sag">${dk ? '' : `<button class="cam" data-puanagit="${x.k}">Puan durumu</button>`}</div></div><div class="kb" style="font-size:25px"><img alt="" style="width:44px;height:44px" src="${esc(resim(x.logo, 144))}">${esc(x.ad)}</div>`;
+    let h = `<div class="ust">${geri()}<div class="sag">${dk ? '' : `<button class="cam" data-puanagit="${x.k}">Puan durumu</button>` + zilDugme('lig', x.k)}</div></div><div class="kb" style="font-size:25px"><img alt="" style="width:44px;height:44px" src="${esc(resim(x.logo, 144))}">${esc(x.ad)}</div>`;
     if (!t.length) return h + (bekle() || '<div class="bos">Takım listesi alınamadı.</div>');
     h += `<div class="tar" style="margin-bottom:10px">Maçlarını görmek için takıma dokun</div>` + izgara(t);
     if (dk) { const l = Object.values(K.d.m).filter(m => m.l === 'fifa.world' && T[m.h] && T[m.a]).sort((a, b) => b.t - a.t).slice(0, 16); h += '<div class="ara">Final ve son eleme maçları</div>' + gunlu(l, 0); }
@@ -109,7 +147,7 @@ const E = {
       const st = `style="--t:${renk(i)};--t2:${renk2(i)}"`;
       return duzen ? `<div class="tkk" ${st}>${ic}<button class="cik" data-cikar="${esc(i)}" aria-label="${ad(i)} takımını çıkar">−</button></div>` : `<button class="tkk" data-takim="${esc(i)}" ${st}>${ic}</button>`;
     };
-    return `<div class="ust"><h1>Takımlarım</h1><button class="cam" data-duzen="1">${duzen ? 'Bitti' : 'Düzenle'}</button></div>${!M.length && bekle() ? bekle() : `<div class="tkg">${FAV.map(kart).join('')}<button class="tkk ekle" data-git="ekle"><span>+</span><b>Takım ekle</b></button></div>`}`;
+    return `<div class="ust"><h1>Takımlarım</h1><div class="sag">${TK ? '<button class="cam" data-git="uyari">🔔 Uyarılar</button>' : ''}<button class="cam" data-duzen="1">${duzen ? 'Bitti' : 'Düzenle'}</button></div></div>${!M.length && bekle() ? bekle() : `<div class="tkg">${FAV.map(kart).join('')}<button class="tkk ekle" data-git="ekle"><span>+</span><b>Takım ekle</b></button></div>`}`;
   },
   ekle() {
     const a = sade(arama), uy = i => !a || sade(T[i].n).includes(a), sat = i => `<button class="sat ${B.has(i) ? 'acik' : ''}" data-fav="${esc(i)}">${arma(i)}${ad(i)}<i>${B.has(i) ? '★' : '+'}</i></button>`;
@@ -118,12 +156,20 @@ const E = {
     const u = [TURKIYE, ...dkTakim().filter(i => i !== TURKIYE)].filter(i => T[i] && uy(i)); if (u.length) h += `<div class="kart"><div class="kb">Millî takımlar</div>${u.map(sat).join('')}</div>`;
     return `<div class="ust">${geri()}<h1 class="kucuk">Takım ekle</h1></div><input class="ara2" id="ara" type="search" placeholder="Takım ara" autocomplete="off" autocorrect="off" value="${esc(arama)}"><div id="liste">${h || bekle() || '<div class="bos">Bu adla takım bulunamadı.</div>'}</div>`;
   },
+  uyari() {
+    const sat = (t, k, ic) => `<button class="sat" data-zil="${esc(t + ':' + k)}">${ic}<small>${sureler(ZIL[t][k])}</small></button>`;
+    const kart = (b, l) => l.length ? `<div class="kart"><div class="kb">${b}</div>${l.join('')}</div>` : '';
+    const genel = `<div class="kart"><div class="kb">Genel</div><button class="sat" data-zil="fav:"><span>★ Takımlarımın bütün maçları</span><small>${sureler(ZIL.fav)}</small></button><button class="sat" data-zil="gun:"><span>Günün maçları<br><em>Maç olan günlerde “Bugün şu maçlar var”</em></span><small>${ZIL.gun ? 'Saat ' + String(ZIL.gun.s).padStart(2, '0') + ':00<br>' + GUNK[ZIL.gun.k] : 'Kapalı'}</small></button></div>`;
+    const h = kart('Ligler', LIGLER.filter(x => x.k in ZIL.lig).map(x => sat('lig', x.k, esc(x.ad)))) + kart('Takımlar', Object.keys(ZIL.takim).filter(i => T[i]).map(i => sat('takim', i, arma(i) + ad(i))))
+      + kart('Tek maçlar', Object.keys(ZIL.mac).map(i => K.d.m[i]).filter(m => m && m.s !== 'post' && T[m.h] && T[m.a]).sort((a, b) => a.t - b.t).map(m => sat('mac', m.i, `<span>${ad(m.h)} - ${ad(m.a)}<br><em>${gunAd(m.t)}${m.b ? '' : ', ' + saat(m)}</em></span>`)));
+    return `<div class="ust">${geri()}<h1 class="kucuk">Uyarılar</h1></div>${genel}${h}<div class="durum">${esc(tkvYazi())}</div><div class="durum">Tek bir maç, takım ya da lig için: onu aç ve 🔔 düğmesine dokun.</div>`;
+  },
   takimIci() {
     const i = s.takimK; if (!T[i]) return `<div class="ust">${geri()}</div>` + bekle();
     // Dünya Kupası sayfasından gelinen favori olmayan milli takımın maçları da görünsün.
     const l = (T[i].u ? Object.values(K.d.m).filter(m => T[m.h] && T[m.a]).sort((a, b) => a.t - b.t) : M).filter(m => m.h === i || m.a === i);
     const n = l.find(m => m.s === 'in') || l.find(m => m.s === 'pre' && m.t > Date.now() - 4 * 36e5), bit = l.filter(m => m.s === 'post'), kal = l.filter(m => m !== n && (m.s === 'pre' || (m.s === 'ert' && m.t > Date.now() - 3 * 864e5)));
-    let h = `<div class="ust">${geri()}${favDugme(i)}</div><div class="kb" style="font-size:25px">${arma(i)}${ad(i)}</div>`;
+    let h = `<div class="ust">${geri()}<div class="sag">${zilDugme('takim', i)}${favDugme(i)}</div></div><div class="kb" style="font-size:25px">${arma(i)}${ad(i)}</div>`;
     if (n) h += buyuk(n);
     if (!l.length) return h + (bekle() || '<div class="bos">Bu takımın listelenen maçı yok.</div>');
     if (bit.length) h += `<div class="ara">Son 5 maç</div><div class="form">${bit.slice(-5).map(m => { const e = m.h === i, a = e ? m.x : m.y, b = e ? m.y : m.x; return `<button data-mac="${esc(m.i)}" class="${a > b ? 'G' : a < b ? 'M' : 'B'}">${img(e ? m.a : m.h)}${a}-${b}</button>`; }).join('')}</div>`;
@@ -143,10 +189,17 @@ function altBilgi() {
   if (K.hata && K.d.son) return `<div class="durum">Bağlantı yok ya da eksik. Son yenileme: ${g(K.d.son, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div>`;
   return K.d.son ? `<div class="durum">Son yenileme: ${g(K.d.son, { hour: '2-digit', minute: '2-digit' })}</div>` : '';
 }
+function zilYaprak() {
+  const { t, k, l, g } = acikZil, m = t === 'mac' && K.d.m[k], sat = (v, a, sec, veri) => `<button class="sat ${sec ? 'acik' : ''}" data-${veri}="${v}">${a}<i>${sec ? '✓' : ''}</i></button>`;
+  const son = '<button class="kapat tamam" data-zilkaydet="1">Tamam</button><button class="kapat" data-kapat="1">Vazgeç</button></div>';
+  if (t === 'gun') return `<div class="yap"><div class="kb">🔔 Günün maçları</div>${sat('yok', 'Kapalı', !g, 'gunsec')}<div class="tar">Hangi maçlar?</div>${Object.keys(GUNK).map(x => sat(x, GUNK[x], g && g.k === x, 'gunsec')).join('')}<div class="tar">Saat kaçta?</div><div class="saatler">${[8, 9, 10, 12].map(x => `<button class="cip ${g && g.s === x ? 'sec' : ''}" data-gunsec="${x}">${String(x).padStart(2, '0')}:00</button>`).join('')}</div>${son}`;
+  const b = m ? `${ad(m.h)} - ${ad(m.a)}` : t === 'fav' ? 'Takımlarımın bütün maçları' : t === 'takim' ? `${ad(k)}: bütün maçları` : `${esc((LIGLER.find(x => x.k === k) || {}).ad)}: bütün maçlar`;
+  return `<div class="yap"><div class="kb">🔔 ${b}</div><div class="tar">Birden fazla seçebilirsin</div>${sat(-1, 'Uyarı yok', !l.length, 'sure')}${SURE.map(x => sat(x[0], x[1], l.includes(x[0]), 'sure')).join('')}${m && m.b ? '<div class="durum">Bu maçın saati henüz belli değil. Belli olunca takvime eklenir.</div>' : ''}${son}`;
+}
 function yaprak() {
-  const o = $('#ortu'), m = acikMac && K.d.m[acikMac]; o.hidden = !m; if (!m) return;
+  const o = $('#ortu'), m = acikMac && K.d.m[acikMac]; o.hidden = !m && !acikZil; if (acikZil) { o.innerHTML = zilYaprak(); return; } if (!m) return;
   const ol = (m.g || []).map(([dk, y, k, t]) => { const y1 = `${t === 'kk' ? '🟥' : '⚽'} ${esc(k)}${t === 'pe' ? ' (pen.)' : t === 'ko' ? ' (kendi kalesine)' : ''}`; return `<div class="ol"><div>${y ? '' : y1}</div><span>${esc(dk)}</span><div>${y ? y1 : ''}</div></div>`; }).join('');
-  o.innerHTML = `<div class="yap">${buyuk(m, 1)}${ol || (m.s === 'post' && m.x + m.y > 0 && !m.g ? '<div class="durum">Gol bilgisi alınıyor…</div>' : '')}${m.st ? `<div class="durum">${esc(m.st)}</div>` : ''}<button class="kapat" data-kapat="1">Kapat</button></div>`;
+  o.innerHTML = `<div class="yap">${buyuk(m, 1)}${ol || (m.s === 'post' && m.x + m.y > 0 && !m.g ? '<div class="durum">Gol bilgisi alınıyor…</div>' : '')}${m.st ? `<div class="durum">${esc(m.st)}</div>` : ''}${TK && m.s === 'pre' ? `<button class="kapat" data-zil="mac:${esc(m.i)}">🔔 ${zilli(m) ? 'Uyarı: ' + zilAl('mac', m.i).map(sureAd).join(' + ') : 'Uyarı kur'}</button>` : ''}<button class="kapat" data-kapat="1">Kapat</button></div>`;
 }
 const I = {
   mac: ['Maçlar', '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 5v14M3 9.5h3v5H3M21 9.5h-3v5h3"/><circle cx="12" cy="12" r="2.4"/>'],
@@ -155,7 +208,7 @@ const I = {
   puan: ['Puan', '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>'],
   takim: ['Takımlarım', '<path d="M12 3.5l7.5 2.5v5.5c0 4.5-3.200 7.5-7.5 9-4.3-1.5-7.5-4.5-7.5-9V6z"/><path d="M12 8.3l1.200 2.5 2.700.3-2 1.800.6 2.700-2.5-1.400-2.5 1.400.6-2.700-2-1.800 2.700-.3z"/>']
 };
-const SEKME = { ligIci: 'lig', takimIci: null, ekle: 'takim' };
+const SEKME = { ligIci: 'lig', takimIci: null, ekle: 'takim', uyari: 'takim' };
 function ciz(yukari) {
   let a = '#0f766e', b = '#1d4ed8'; const st = document.body.style;
   const L = s.sekme === 'puan' ? LIGLER.find(l => l.k === s.puan) : s.sekme === 'ligIci' ? (s.ligK === 'fifa.world' ? DK : LIGLER.find(l => l.k === s.ligK)) : null;
@@ -175,7 +228,7 @@ function ciz(yukari) {
 const kok = () => s.sekme in SEKME ? SEKME[s.sekme] || s.kok : s.sekme;
 function git(y) { history.replaceState({ s, y: scrollY }, ''); s = { ...s, kok: kok(), bolum: undefined, ...y }; acikMac = null; duzen = false; arama = ''; history.pushState({ s, y: 0 }, ''); ciz(1); }
 function guncelle(y, yukari) { s = { ...s, ...y }; history.replaceState({ s, y: scrollY }, ''); ciz(yukari); }
-addEventListener('popstate', e => { acikMac = null; if (e.state && e.state.s && E[e.state.s.sekme]) { s = e.state.s; ciz(); scrollTo(0, e.state.y || 0); } });
+addEventListener('popstate', e => { acikMac = acikZil = null; if (e.state && e.state.s && E[e.state.s.sekme]) { s = e.state.s; ciz(); scrollTo(0, e.state.y || 0); } });
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 function sekme(k) { if (s.sekme === k && k === 'mac') return guncelle({ gun: bugun() }, 1); duzen = false; arama = ''; acikMac = null; guncelle({ sekme: k, kok: k, takimK: undefined, ligK: undefined, ...(k === 'mac' ? { gun: bugun() } : {}) }, 1); }
@@ -184,9 +237,14 @@ async function macAc(i) {
   if (m && m.s === 'post' && !m.g) { try { await K.gunAl(espnGunu(m.t)); } catch (_) {} if (!K.d.m[i].g) K.d.m[i].g = []; K.kaydet(); if (acikMac === i) yaprak(); }
 }
 document.addEventListener('click', e => {
-  if (e.target.id === 'ortu') { acikMac = null; return yaprak(); }
+  const kapa = () => { if (acikZil) acikZil = null; else acikMac = null; yaprak(); };
+  if (e.target.id === 'ortu') return kapa();
   const x = e.target.closest('button,[data-takim],[data-mac]'); if (!x) return; const d = x.dataset;
-  if (d.kapat) { acikMac = null; yaprak(); }
+  if (d.kapat) kapa();
+  else if (d.zil) zilAc(d.zil);
+  else if (d.sure) zilSec(+d.sure);
+  else if (d.gunsec) gunSec(d.gunsec);
+  else if (d.zilkaydet) zilKaydet();
   else if (d.sekme) sekme(d.sekme);
   else if (d.gun) guncelle({ gun: d.gun }, 1);
   else if (d.tgun) guncelle({ gun: d.tgun });
@@ -198,6 +256,7 @@ document.addEventListener('click', e => {
   else if (d.cikar) favDegis(d.cikar);
   else if (d.duzen) { duzen = !duzen; ciz(); }
   else if (d.git === 'ekle') { git({ sekme: 'ekle' }); K.dunyaKupasi(); }
+  else if (d.git === 'uyari') git({ sekme: 'uyari' });
   else if (d.bolum) guncelle({ bolum: d.bolum });
   else if (d.mac) macAc(d.mac);
   else if (d.takim) git({ sekme: 'takimIci', takimK: d.takim });
@@ -205,7 +264,7 @@ document.addEventListener('click', e => {
   else if (d.geri) history.back();
 });
 document.addEventListener('input', e => { if (e.target.id === 'ara') { arama = e.target.value; ciz(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && acikMac) { acikMac = null; yaprak(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && (acikZil || acikMac)) { if (acikZil) acikZil = null; else acikMac = null; yaprak(); } });
 addEventListener('resize', () => { if (s.sekme === 'takvim') ciz(); });
 
 function uyan() {

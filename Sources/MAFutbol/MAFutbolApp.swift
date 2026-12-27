@@ -30,6 +30,7 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate {
     override init() {
         let a = WKWebViewConfiguration()
         a.setURLSchemeHandler(SayfaDosyalari(), forURLScheme: SayfaDosyalari.sema)
+        a.userContentController.addScriptMessageHandler(MacTakvimi(), contentWorld: .page, name: "takvim")
         gorunum = WKWebView(frame: .zero, configuration: a)
         super.init()
         gorunum.navigationDelegate = self

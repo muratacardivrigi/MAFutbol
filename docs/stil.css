@@ -90,3 +90,6 @@ tr[data-takim]{cursor:pointer}
 .ol{display:grid;grid-template-columns:1fr 52px 1fr;align-items:center;font-weight:700;font-size:15px;padding:7px 8px}.ol span{text-align:center;opacity:.7;font-size:13px}.ol div:first-child{text-align:right}
 .kapat{display:block;width:100%;background:rgba(255,255,255,.12);border-radius:18px;padding:14px;font-weight:800;margin-top:12px}
 @media(max-width:430px){#alt button{font-size:11px}.lgk{min-height:92px;padding:15px}.lgk .llogo{width:52px;height:52px}.lgk b{font-size:19px}}
+.zil.acik{background:var(--v);color:#0d1117}.sat>small{margin-left:auto;font-size:13px;font-weight:700;opacity:.85;text-align:right;line-height:1.35}.sat em{font-style:normal;font-size:13px;font-weight:600;opacity:.75}
+.yap .sat{padding:12px 14px}.kapat+.kapat{margin-top:8px}
+.kapat.tamam{background:var(--v);color:#0d1117}.saatler{display:flex;gap:7px;padding:8px 0 2px}.saatler .cip{flex:1;padding-inline:0}

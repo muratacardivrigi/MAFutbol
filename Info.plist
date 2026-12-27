@@ -13,6 +13,7 @@
     <key>CFBundleDevelopmentRegion</key> <string>tr</string>
     <key>NSHighResolutionCapable</key>   <true/>
     <key>LSMinimumSystemVersion</key>    <string>14.0</string>
+    <key>NSCalendarsFullAccessUsageDescription</key> <string>Seçtiğin maçları MAFutbol takvimine yazmak ve saati değişince düzeltmek için.</string>
     <key>LSApplicationCategoryType</key> <string>public.app-category.sports</string>
 </dict>
 </plist>
