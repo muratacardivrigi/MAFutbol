@@ -116,6 +116,8 @@ function macCoz(e, lig, yaz) {
   if (s === 'in') m.e = st.name === 'STATUS_HALFTIME' ? 'Devre arası' : ((e.status || c.status).displayClock || 'Canlı');
   if (s === 'post') { const p = penalti(ev), q = penalti(dep); if (p !== null && q !== null && (p || q)) m.p = p + '-' + q; else if (/AET|EXTRA/.test(st.name || '')) m.uz = 1; }
   if (c.venue && c.venue.fullName) m.st = c.venue.fullName;
+  // Şampiyonlar Ligi eleme turu: puan durumunu etkilemez.
+  if (lig === 'uefa.champions' && e.season && e.season.slug && e.season.slug !== 'league-phase') m.el = 1;
   if (Array.isArray(c.details)) {
     m.g = c.details.filter(d => (d.scoringPlay || d.redCard) && !d.shootout).map(d => {
       const k = (d.athletesInvolved || [])[0] || {};
@@ -129,8 +131,44 @@ function tabloCoz(d, yaz) {
   return g.map(x => ({ ad: x.ad, r: x.e.map(e => {
     const v = {}; (e.stats || []).forEach(s => { v[s.name] = Number(s.value) || 0; });
     const [i, t] = takimCoz(e.team); yaz(i, t);
-    return { i, sira: v.rank || 0, o: v.gamesPlayed || 0, g: v.wins || 0, b: v.ties || 0, m: v.losses || 0, a: v.pointDifferential || 0, p: v.points || 0, z: (e.note && e.note.description) || '' };
+    return { i, sira: v.rank || 0, o: v.gamesPlayed || 0, g: v.wins || 0, b: v.ties || 0, m: v.losses || 0, a: v.pointDifferential || 0, f: v.pointsFor || 0, p: v.points || 0, z: (e.note && e.note.description) || '' };
   }).sort((p, q) => p.sira - q.sira) }));
+}
+// Eşit puanda sıra. La Liga ve Süper Lig'de takımlar birbirleriyle iki maçı da oynadıysa önce ikili averaj;
+// oynamadılarsa ve öbür liglerde genel averaj, sonra atılan gol.
+const IKILI = ['esp.1', 'tur.1'];
+function esitSirala(l, lig, oyn) {
+  const id = new Set(l.map(e => e.i)), ara = oyn.filter(m => id.has(m.h) && id.has(m.a)), k = {};
+  if (IKILI.includes(lig) && ara.length === l.length * (l.length - 1)) {
+    for (const e of l) k[e.i] = [0, 0];
+    for (const m of ara) { const f = m.x - m.y; k[m.h][0] += f > 0 ? 3 : f ? 0 : 1; k[m.a][0] += f < 0 ? 3 : f ? 0 : 1; k[m.h][1] += f; k[m.a][1] -= f; }
+  }
+  const v = e => k[e.i] || [0, 0];
+  return [...l].sort((a, b) => v(b)[0] - v(a)[0] || v(b)[1] - v(a)[1] || b.a - a.a || (b.f || 0) - (a.f || 0) || a.sira - b.sira);
+}
+// Canlı puan durumu: ESPN tablosu oynanan maçı içermez, biteni de geç ekler. Tablodaki O, eldeki oynanan maç
+// sayısından azsa eksik olan son maçlar eklenir; tablo maçı zaten saydıysa eklenmez. Gelen tablo değişmez.
+// Satırda c: [attığı, yediği] (yalnız maçı şu an oynanıyorsa). Bölge (z) takıma değil sıraya aittir.
+function canliTablo(gr, maclar, lig, simdi) {
+  const oyn = maclar.filter(m => m.l === lig && !m.el && (m.s === 'in' || m.s === 'post')).sort((a, b) => (a.s === 'in') - (b.s === 'in') || a.t - b.t);
+  return (gr || []).map(g => {
+    const yeni = new Set();
+    const r = g.r.map(e => {
+      const l = oyn.filter(m => m.h === e.i || m.a === e.i), eksik = l.length - e.o, y = { ...e };
+      const at = m => m.h === e.i ? [m.x, m.y] : [m.y, m.x], c = l.find(m => m.s === 'in'); if (c) y.c = at(c);
+      for (const m of eksik > 0 ? l.slice(-eksik) : []) {
+        if (m.s === 'post' && m.t < simdi - 24 * SAAT) continue;
+        const [p, q] = at(m); yeni.add(e.i); y.o++; y.a += p - q; y.f = (y.f || 0) + p;
+        if (p > q) { y.g++; y.p += 3; } else if (p === q) { y.b++; y.p++; } else y.m++;
+      }
+      return y;
+    });
+    if (!yeni.size) return { ad: g.ad, r };
+    const puan = [...new Set(r.map(e => e.p))].sort((a, b) => b - a);
+    // Eşit puanlı takımların hiçbiri değişmediyse ESPN'in sırası geçerlidir.
+    const s = puan.flatMap(p => { const l = r.filter(e => e.p === p); return l.some(e => yeni.has(e.i)) ? esitSirala(l, lig, oyn) : l; });
+    return { ad: g.ad, r: s.map((e, i) => ({ ...e, z: g.r[i].z })) };
+  });
 }
 // bul(ad): rakip ESPN'de tanınan bir takımsa onun kimliği (iki kaynağın kimlikleri farklı, ada göre eşlenir).
 function kupaCoz(x, bul, yaz) {
@@ -254,6 +292,6 @@ class Kaynak {
   }
 }
 const ligAdi = k => { const l = LIGLER.find(x => x.k === k); return (l && l.kisa) || KUPA[k] || MILLI[k] || ''; };
-kok.Veri = { LIGLER, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
+kok.Veri = { LIGLER, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
 if (typeof module !== 'undefined') module.exports = kok.Veri;
 })(typeof window !== 'undefined' ? window : globalThis);

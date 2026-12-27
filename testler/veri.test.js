@@ -66,3 +66,39 @@ test('kupa kaynağı yanıt vermezse ana veri başarılı sayılır', async () =
   const { k } = kur(u => u.includes('thesportsdb') ? new Error('429') : { events: [], children: [] });
   await k.yenile(['432']); is.equal(k.hata, 0); is.equal(k.d.son, SIMDI); is.equal(k.d.z['k.432'], undefined);
 });
+
+// --- canlı puan durumu ---
+const sat = (i, sira, o, g, b, m, a, f, z = '') => ({ i, sira, o, g, b, m, a, f, p: g * 3 + b, z });
+const oyun = (i, h, a, x, y, s = 'post', ek = {}) => ({ i, l: 'eng.1', t: SIMDI - 30 * 864e5 + i * 36e5, h, a, x, y, s, ...ek });
+// A 2 maç 6 puan, B 2 maç 3 puan, C 2 maç 3 puan, D 2 maç 0 puan
+const ESKI = [oyun(1, 'A', 'B', 2, 0), oyun(2, 'C', 'D', 1, 0), oyun(3, 'A', 'C', 1, 0), oyun(4, 'B', 'D', 3, 0)];
+const TAB = () => [{ ad: 'Lig', r: [sat('A', 1, 2, 2, 0, 0, 3, 3, 'Champions League'), sat('B', 2, 2, 1, 0, 1, 1, 3), sat('C', 3, 2, 1, 0, 1, 0, 1), sat('D', 4, 2, 0, 0, 2, -4, 0, 'Relegation')] }];
+const simdiki = (i, h, a, x, y, s, ek) => oyun(i, h, a, x, y, s, { t: SIMDI - 36e5, ...ek });
+const sira = g => g[0].r.map(e => e.i).join(''), bulS = (g, i) => g[0].r.find(e => e.i === i);
+test('canlı galibiyet: puan, averaj ve sıra değişir; kayıtlı tablo değişmez, bölge sırada kalır', () => {
+  const t = TAB(), g = V.canliTablo(t, [...ESKI, simdiki(9, 'D', 'C', 5, 0, 'in')], 'eng.1', SIMDI), d = bulS(g, 'D'), c = bulS(g, 'C');
+  is.deepEqual([d.o, d.g, d.b, d.m, d.a, d.f, d.p, d.c], [3, 1, 0, 2, 1, 5, 3, [5, 0]]); is.deepEqual([c.o, c.m, c.a, c.p, c.c], [3, 2, -5, 3, [0, 5]]);
+  is.equal(sira(g), 'ADBC'); is.deepEqual(g[0].r.map(e => e.z), ['Champions League', '', '', 'Relegation']); is.equal(bulS(g, 'A').c, undefined); is.deepEqual(t, TAB());
+});
+test('canlı beraberlik: iki takıma birer puan', () => { const g = V.canliTablo(TAB(), [...ESKI, simdiki(9, 'D', 'A', 0, 0, 'in')], 'eng.1', SIMDI); is.deepEqual([bulS(g, 'D').p, bulS(g, 'D').b, bulS(g, 'A').p, bulS(g, 'A').b], [1, 1, 7, 1]); });
+test('ESPN maçı tabloya katmışsa ikinci kez sayılmaz, canlı işareti kalır', () => {
+  const t = TAB(); t[0].r[3] = sat('D', 4, 3, 1, 0, 2, 1, 5); t[0].r[2] = sat('C', 3, 3, 1, 0, 2, -5, 1);
+  const g = V.canliTablo(t, [...ESKI, simdiki(9, 'D', 'C', 5, 0, 'in')], 'eng.1', SIMDI); is.deepEqual([bulS(g, 'D').o, bulS(g, 'D').p, bulS(g, 'C').o], [3, 3, 3]); is.deepEqual(bulS(g, 'D').c, [5, 0]);
+  is.equal(bulS(V.canliTablo(t, [...ESKI, simdiki(9, 'D', 'C', 5, 0)], 'eng.1', SIMDI), 'D').p, 3);
+});
+test('yeni biten maç tabloya girene kadar kaybolmaz; eski eksik maç eklenmez', () => {
+  const b = V.canliTablo(TAB(), [...ESKI, simdiki(9, 'D', 'C', 1, 0)], 'eng.1', SIMDI); is.deepEqual([bulS(b, 'D').p, bulS(b, 'D').o, bulS(b, 'D').c], [3, 3, undefined]);
+  is.equal(bulS(V.canliTablo(TAB(), [...ESKI, oyun(9, 'D', 'C', 1, 0)], 'eng.1', SIMDI), 'D').p, 0);
+});
+test('maç yokken, başka ligde ve Şampiyonlar Ligi elemesinde tablo aynı kalır', () => {
+  is.deepEqual(V.canliTablo(TAB(), ESKI, 'eng.1', SIMDI), TAB());
+  is.deepEqual(V.canliTablo(TAB(), [...ESKI, simdiki(9, 'D', 'C', 5, 0, 'in', { l: 'eng.fa' }), simdiki(10, 'D', 'C', 5, 0, 'pre')], 'eng.1', SIMDI), TAB());
+  const o = slug => V.macCoz({ ...olay('9', '2026-12-27T16:30Z', tak('D', 'D', { score: '5' }), tak('C', 'C', { score: '0' }), CANLI), season: { slug } }, 'uefa.champions', () => {});
+  const E = ESKI.map(m => ({ ...m, l: 'uefa.champions' }));
+  is.deepEqual(V.canliTablo(TAB(), [...E, o('round-of-16')], 'uefa.champions', SIMDI), TAB()); is.equal(bulS(V.canliTablo(TAB(), [...E, o('league-phase')], 'uefa.champions', SIMDI), 'D').p, 3);
+  is.deepEqual(V.canliTablo(undefined, [], 'eng.1', SIMDI), []);
+});
+test('eşit puan: Süper Lig ve La Liga\'da iki maç da oynandıysa ikili averaj, yoksa genel averaj', () => {
+  const l = [sat('B', 1, 9, 5, 0, 4, 9, 20), sat('C', 2, 9, 5, 0, 4, 2, 12)], m1 = oyun(1, 'C', 'B', 1, 0), m2 = oyun(2, 'B', 'C', 0, 0), s = (lig, m) => V.esitSirala(l, lig, m).map(e => e.i).join('');
+  is.equal(s('tur.1', [m1, m2]), 'CB'); is.equal(s('esp.1', [m1, m2]), 'CB'); is.equal(s('tur.1', [m1]), 'BC'); is.equal(s('eng.1', [m1, m2]), 'BC');
+});

@@ -1,7 +1,7 @@
 // Ekran kodu. Veri veri.js'ten gelir; buradaki her metin esc() ile yazılır.
 (() => {
 'use strict';
-const { LIGLER, DK, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu } = window.Veri;
+const { LIGLER, DK, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, canliTablo } = window.Veri;
 const $ = q => document.querySelector(q), esc = x => String(x ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const g = (d, o) => new Intl.DateTimeFormat('tr-TR', o).format(d);
 const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -95,10 +95,10 @@ const E = {
     return h;
   },
   puan() {
-    const x = LIGLER.find(l => l.k === s.puan) || LIGLER[0], gor = {}, gr = K.d.p[x.k] || [];
-    const satir = (e, i) => { const z = BOLGE[e.z]; if (z) gor[z[1]] = z[0]; return `<tr data-takim="${esc(e.i)}" class="${B.has(e.i) ? 'ben' : ''}" style="--z:${z ? z[0] : 'transparent'};--t:${renk(e.i)}"><td>${i + 1}</td><td class="ad"><div>${img(e.i)}${ad(e.i)}</div></td><td>${+e.o}</td><td class="gizle">${+e.g}</td><td class="gizle">${+e.b}</td><td class="gizle">${+e.m}</td><td>${e.a > 0 ? '+' : ''}${+e.a}</td><td>${+e.p}</td></tr>`; };
+    const x = LIGLER.find(l => l.k === s.puan) || LIGLER[0], gor = {}, gr = canliTablo(K.d.p[x.k], Object.values(K.d.m), x.k, Date.now()), canli = gr.some(q => q.r.some(e => e.c));
+    const satir = (e, i) => { const z = BOLGE[e.z]; if (z) gor[z[1]] = z[0]; return `<tr data-takim="${esc(e.i)}" class="${B.has(e.i) ? 'ben' : ''}" style="--z:${z ? z[0] : 'transparent'};--t:${renk(e.i)}"><td>${i + 1}</td><td class="ad"><div>${arma(e.i)}<span>${ad(e.i)}</span>${e.c ? `<em class="cs">${+e.c[0]}-${+e.c[1]}</em>` : ''}</div></td><td>${+e.o}</td><td class="gizle">${+e.g}</td><td class="gizle">${+e.b}</td><td class="gizle">${+e.m}</td><td>${e.a > 0 ? '+' : ''}${+e.a}</td><td>${+e.p}</td></tr>`; };
     const h = gr.map(q => `<table><tr><th></th><th style="text-align:left">Takım</th><th>O</th><th class="gizle">G</th><th class="gizle">B</th><th class="gizle">M</th><th>Av</th><th>P</th></tr>${q.r.map(satir).join('')}</table>`).join('');
-    return `<div class="ust"><h1>Puan Durumu</h1></div><div class="cipler">${LIGLER.map(l => `<button class="cip ${l === x ? 'sec' : ''}" data-puan="${l.k}">${esc(l.ad)}</button>`).join('')}</div>` +
+    return `<div class="ust"><h1>Puan Durumu</h1>${canli ? '<div class="cam canli">● Canlı</div>' : ''}</div><div class="cipler">${LIGLER.map(l => `<button class="cip ${l === x ? 'sec' : ''}" data-puan="${l.k}">${esc(l.ad)}</button>`).join('')}</div>` +
       (h ? `<div class="kart lig" style="--a:${x.a};--b:${x.b}">${h}<div class="lej">${Object.entries(gor).map(([a, b]) => `<span><i style="background:${b}"></i>${a}</span>`).join('')}</div></div>` : bekle()) + altBilgi();
   },
   takim() {
