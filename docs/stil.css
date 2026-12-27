@@ -27,7 +27,7 @@ h1{font-size:30px;font-weight:800;letter-spacing:-.4px}
 .tk.d{flex-direction:row-reverse;text-align:right}
 .arma{width:42px;height:42px;object-fit:contain;flex:none;background:rgba(255,255,255,.94);border-radius:50%;padding:6px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .yen{opacity:.6}
-.or{text-align:center}.or b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.or small{font-size:11px;font-weight:700;opacity:.75;display:block;line-height:1.2}
+.or{text-align:center}.or b{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}.or.can b,.or.bit b{font-size:18px;font-weight:800}.or small{font-size:11px;font-weight:700;opacity:.75;display:block;line-height:1.2}
 .or.can b,.or.can small{color:#6dffa8;opacity:1}
 .bos{text-align:center;padding:46px 20px;opacity:.8;font-weight:600;line-height:1.5}
 #alt{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:4px;padding:6px;border-radius:34px;background:rgba(30,35,46,.95);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.16);width:min(430px,calc(100% - 28px))}
@@ -100,5 +100,5 @@ tr[data-takim]{cursor:pointer}
 .ust>.cam{flex:none;white-space:nowrap}
 .durum.sol{text-align:left;padding:0 6px 6px}#yapis{margin:10px 0 2px}
 .ince .cip{padding:7px 13px;font-size:13px}.ince{margin-bottom:0}
-.gunk{border-radius:24px;padding:0 8px 8px;margin-top:14px;overflow:hidden;background:color-mix(in srgb,var(--g) 38%,#0d1117)}
-.gunb{display:flex;align-items:center;justify-content:space-between;margin:0 -8px;padding:10px 16px;background:var(--g);font-weight:800;font-size:15px}.gunb span{font-size:13px;opacity:.85}
+.gunk{margin-top:20px}.gunk .mac{min-height:54px;margin-top:6px;background:rgba(255,255,255,.075)}
+.gunb{display:flex;align-items:center;justify-content:space-between;margin:0 4px 2px;padding-left:11px;border-left:4px solid var(--g);border-radius:3px;font-weight:800;font-size:16px;line-height:1.35}.gunb span{font-size:13px;font-weight:600;opacity:.6}
