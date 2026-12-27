@@ -141,3 +141,8 @@ test('uygulama açık kalırken: canlı puan, maç bitince ve ESPN tablosu günc
   simdi += 3e5; await k.yenile([]); is.deepEqual(a(), [3, 9, 4, false]);
   o = 3; simdi += 11 * 6e4; await k.yenile([]); is.deepEqual(a().slice(0, 2), [3, 9]);
 });
+test('favori taşıma metni: gidiş dönüş, bozuk metin ve yabancı değerler', () => {
+  is.deepEqual(V.tercihOku('x ' + V.tercihYaz(['432', '465', 'ts77'], ['tur.1', 'eng.1']) + '\n'), { takim: ['432', '465', 'ts77'], lig: ['eng.1', 'tur.1'] });
+  is.equal(V.tercihOku('merhaba'), null); is.equal(V.tercihOku(null), null); is.equal(V.tercihOku('MAFutbol favoriler: abc | xyz.9'), null); is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,<b> | '), null);
+  is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,zz | xyz.9'), { takim: ['432'], lig: [] });
+});

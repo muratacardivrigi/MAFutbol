@@ -322,7 +322,14 @@ function uyariListesi(maclar, T, zil, fav, favLig, simdi) {
   }
   return r;
 }
+// Favorileri cihazlar arasında panoyla taşımak için kısa metin.
+const tercihYaz = (takim, lig) => `MAFutbol favoriler: ${takim.join(',')} | ${lig.join(',')}`;
+function tercihOku(y) {
+  const m = /MAFutbol favoriler: ([0-9a-z,]*) \| ([a-z0-9.,]*)/.exec(String(y || '').slice(0, 5000)); if (!m) return null;
+  const takim = [...new Set(m[1].split(',').filter(x => /^(ts)?\d{1,9}$/.test(x)))].slice(0, 100), lig = LIGLER.map(l => l.k).filter(k => m[2].split(',').includes(k));
+  return takim.length || lig.length ? { takim, lig } : null;
+}
 const ligAdi = k => { const l = LIGLER.find(x => x.k === k); return (l && l.kisa) || KUPA[k] || MILLI[k] || ''; };
-kok.Veri = { LIGLER, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, zilTemiz, uyariSure, uyariListesi, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
+kok.Veri = { LIGLER, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
 if (typeof module !== 'undefined') module.exports = kok.Veri;
 })(typeof window !== 'undefined' ? window : globalThis);

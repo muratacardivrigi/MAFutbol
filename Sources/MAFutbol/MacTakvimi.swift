@@ -7,7 +7,7 @@ import WebKit
 final class MacTakvimi: NSObject, WKScriptMessageHandlerWithReply {
     private struct Mac { let no: String, bas: Date, dk: [Double], sure: Double, ad: String, not: String, yer: String }
     private let depo = EKEventStore()
-    private static let ad = "MAFutbol", isaret = "MAFutbol no: ", kayit = "takvimKimligi"
+    private static let ad = "MAFutbol", isaret = "MAFutbol kodu: ", eskiIsaret = "MAFutbol no: ", kayit = "takvimKimligi"
 
     func userContentController(_ c: WKUserContentController, didReceive ileti: WKScriptMessage) async -> (Any?, String?) {
         guard ileti.frameInfo.isMainFrame, ileti.frameInfo.securityOrigin.protocol == SayfaDosyalari.sema,
@@ -19,11 +19,18 @@ final class MacTakvimi: NSObject, WKScriptMessageHandlerWithReply {
         guard (try? await depo.requestFullAccessToEvents()) == true else { return (["hata": "izin"], nil) }
         do {
             let t = try takvim()
-            try yaz(maclar, t, tam: g["tam"] as? Bool ?? false, kaldir: Set(g["kaldir"] as? [String] ?? []))
+            try yaz(maclar, t, tam: g["tam"] as? Bool ?? false, kaldir: Set((g["kaldir"] as? [String] ?? []).map(Self.kod)))
             return (["sayi": maclar.count, "icloud": Self.icloudMu(t.source)], nil)
         } catch { depo.reset(); return (["hata": "yazma"], nil) }
     }
 
+    // Notta rakam kalmasın: iPhone 9 haneli maç numarasını telefon numarası sanıp "Ara" düğmesi gösteriyor.
+    private static func kod(_ no: String) -> String { String(no.map { $0.isASCII && $0.isNumber ? Array("ABCDEFGHIJ")[$0.wholeNumberValue!] : $0 }) }
+    /// Kaydın kodu; eski sürümün rakamlı işareti de tanınır, kayıt yeniden yazılırken düzelir.
+    private static func kodOku(_ not: String?) -> String? {
+        for i in [isaret, eskiIsaret] { if let r = not?.range(of: i) { return kod(not![r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)) } }
+        return nil
+    }
     private static func icloudMu(_ s: EKSource?) -> Bool { s?.sourceType == .calDAV && s?.title.lowercased() == "icloud" }
 
     private func takvim() throws -> EKCalendar {
@@ -42,11 +49,11 @@ final class MacTakvimi: NSObject, WKScriptMessageHandlerWithReply {
         let simdi = Date(), aralik = depo.predicateForEvents(withStart: simdi, end: simdi.addingTimeInterval(400 * 86400), calendars: [t])
         var eski: [String: EKEvent] = [:]
         for e in depo.events(matching: aralik) where e.startDate > simdi {
-            guard let no = e.notes?.components(separatedBy: Self.isaret).dropFirst().first?.trimmingCharacters(in: .whitespacesAndNewlines) else { continue }
+            guard let no = Self.kodOku(e.notes) else { continue }
             if eski[no] != nil { try depo.remove(e, span: .thisEvent, commit: false) } else { eski[no] = e }
         }
         for m in maclar {
-            let e = eski.removeValue(forKey: m.no) ?? EKEvent(eventStore: depo), once = m.dk.map { -$0 * 60 }.sorted(), son = m.bas.addingTimeInterval(m.sure * 60), not = m.not + "\n" + Self.isaret + m.no
+            let e = eski.removeValue(forKey: Self.kod(m.no)) ?? EKEvent(eventStore: depo), once = m.dk.map { -$0 * 60 }.sorted(), son = m.bas.addingTimeInterval(m.sure * 60), not = m.not + "\n" + Self.isaret + Self.kod(m.no)
             if e.calendar != nil, e.title == m.ad, e.startDate == m.bas, e.endDate == son, e.notes == not, (e.location ?? "") == m.yer, (e.alarms ?? []).map(\.relativeOffset).sorted() == once { continue }
             e.calendar = t; e.title = m.ad; e.startDate = m.bas; e.endDate = son
             e.location = m.yer.isEmpty ? nil : m.yer; e.notes = not; e.availability = .free; e.alarms = once.map { EKAlarm(relativeOffset: $0) }

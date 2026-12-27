@@ -1,7 +1,7 @@
 // Ekran kodu. Veri veri.js'ten gelir; buradaki her metin esc() ile yazılır.
 (() => {
 'use strict';
-const { LIGLER, DK, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, canliTablo, zilTemiz, uyariSure, uyariListesi } = window.Veri;
+const { LIGLER, DK, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, canliTablo, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku } = window.Veri;
 const $ = q => document.querySelector(q), esc = x => String(x ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const g = (d, o) => new Intl.DateTimeFormat('tr-TR', o).format(d);
 const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -66,6 +66,23 @@ function tkvYazi() {
 }
 
 function favLigDegis(k) { if (!FAVLIG.delete(k)) FAVLIG.add(k); yaz('futbol.ligler', [...FAVLIG]); ciz(); takvimeYaz(); }
+
+// Favorileri başka cihaza taşıma: bir cihazda Kopyala, öbüründe Yapıştır (sunucu yok).
+let tasi = '';
+async function favKopyala() {
+  const y = tercihYaz(FAV, [...FAVLIG]); let ok = false;
+  try { await navigator.clipboard.writeText(y); ok = true; } catch (_) {
+    const k = document.createElement('textarea'); k.value = y; document.body.append(k); k.select(); try { ok = document.execCommand('copy'); } catch (_) {} k.remove();
+  }
+  tasi = ok ? 'Kopyalandı. Şimdi öbür cihazda Ayarlar → Yapıştır düğmesine dokun.' : 'Kopyalanamadı.'; ciz();
+}
+function favAl(y) {
+  const t = tercihOku(y);
+  if (!t) tasi = 'Kopyalanmış favori bulunamadı. Önce öbür cihazda Kopyala düğmesine bas.';
+  else { FAV = t.takim; B = new Set(FAV); FAVLIG = new Set(t.lig); yaz('futbol.takimlar', FAV); yaz('futbol.ligler', t.lig); tasi = `Tamam: ${FAV.length} takım ve ${t.lig.length} lig alındı.`; hazirla(); K.yenile(FAV); takvimeYaz(); }
+  ciz(); return !!t;
+}
+async function favYapistir() { let y; try { y = await navigator.clipboard.readText(); } catch (_) { tasi = 'Aşağıdaki kutuya yapıştır.'; return ciz(); } favAl(y); }
 
 const resim = (l, w) => l && l.startsWith('https://') ? l + '/small' : l ? 'https://a.espncdn.com/combiner/i?img=/i/' + encodeURI(l) + `&w=${w}&h=${w}` : '';
 const img = (i, c = '') => T[i] && T[i].l ? `<img ${c ? `class="${c}"` : ''} alt="" decoding="sync" src="${esc(resim(T[i].l, 144))}">` : `<span ${c ? `class="${c}"` : ''}></span>`;
@@ -167,6 +184,7 @@ const E = {
     const ligler = LIGLER.filter(x => FAVLIG.has(x.k)).map(x => esc(x.kisa)).join(', '), f = FAV.filter(i => T[i]);
     let h = `<div class="ust">${geri()}<h1 class="kucuk">Ayarlar</h1></div>` + kart('★ Favori takımlar', [`<button class="sat" data-git="ekle"><span>${FAV.length} takım seçili<div class="logolar">${f.map(i => arma(i)).join('')}</div></span><small>Değiştir ›</small></button>`])
       + kart('★ Favori ligler', LIGLER.map(x => `<button class="sat ${FAVLIG.has(x.k) ? 'acik' : ''}" data-favlig="${x.k}"><img class="slogo" alt="" src="${esc(resim(x.logo, 80))}">${esc(x.ad)}<i>${FAVLIG.has(x.k) ? '★' : '+'}</i></button>`));
+    h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar ve ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
     if (!TK) return h + kart('🔔 Uyarılar', ['<div class="durum">Uyarılar Mac\'teki MAFutbol\'un Ayarlar sayfasında kurulur, bu cihaza Takvim uygulamasından gelir.</div>']) + altBilgi();
     h += kart('🔔 Genel uyarılar', [genel('fav', 'Favori takımlarımın bütün maçları', FAV.length + ' takım'), genel('favlig', 'Favori liglerimin bütün maçları', ligler || 'Önce yukarıdan favori lig seç'),
       `<button class="sat" data-zil="gun:"><span>Günün maçları<br><em>Maç olan günlerde “Bugün şu maçlar var”</em></span><small>${ZIL.gun ? 'Saat ' + String(ZIL.gun.s).padStart(2, '0') + ':00<br>' + GUNK[ZIL.gun.k] : 'Kapalı'}</small></button>`]);
@@ -195,7 +213,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '27 Aralık 22.09';
+const SURUM = '27 Aralık 22.29';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -239,7 +257,7 @@ function ciz(yukari) {
 }
 // Geri gitme tarayıcı geçmişiyle: iPhone'da kenardan kaydırma da çalışır.
 const kok = () => s.sekme in SEKME ? SEKME[s.sekme] || s.kok : s.sekme;
-function git(y) { history.replaceState({ s, y: scrollY }, ''); s = { ...s, kok: kok(), bolum: undefined, ...y }; acikMac = null; duzen = false; arama = ''; history.pushState({ s, y: 0 }, ''); ciz(1); }
+function git(y) { tasi = ''; history.replaceState({ s, y: scrollY }, ''); s = { ...s, kok: kok(), bolum: undefined, ...y }; acikMac = null; duzen = false; arama = ''; history.pushState({ s, y: 0 }, ''); ciz(1); }
 function guncelle(y, yukari) { s = { ...s, ...y }; history.replaceState({ s, y: scrollY }, ''); ciz(yukari); }
 addEventListener('popstate', e => { acikMac = acikZil = null; if (e.state && e.state.s && E[e.state.s.sekme]) { s = e.state.s; ciz(); scrollTo(0, e.state.y || 0); } });
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -271,13 +289,14 @@ document.addEventListener('click', e => {
   else if (d.git === 'ekle') { git({ sekme: 'ekle' }); K.dunyaKupasi(); }
   else if (d.git === 'ayar') git({ sekme: 'ayar' });
   else if (d.favlig) favLigDegis(d.favlig);
+  else if (d.tasi) d.tasi === 'kopyala' ? favKopyala() : favYapistir();
   else if (d.bolum) guncelle({ bolum: d.bolum });
   else if (d.mac) macAc(d.mac);
   else if (d.takim) git({ sekme: 'takimIci', takimK: d.takim });
   else if (d.yenile) K.yenile(FAV, true);
   else if (d.geri) history.back();
 });
-document.addEventListener('input', e => { if (e.target.id === 'ara') { arama = e.target.value; ciz(); } });
+document.addEventListener('input', e => { if (e.target.id === 'yapis') return void favAl(e.target.value); if (e.target.id === 'ara') { arama = e.target.value; ciz(); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && (acikZil || acikMac)) { if (acikZil) acikZil = null; else acikMac = null; yaprak(); } });
 addEventListener('resize', () => { if (s.sekme === 'takvim') ciz(); });
 

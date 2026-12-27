@@ -98,3 +98,4 @@ tr[data-takim]{cursor:pointer}
 .ust>.sag{flex-wrap:wrap;justify-content:flex-end}.sag>*{white-space:nowrap}
 .slogo{width:32px;height:32px;object-fit:contain;flex:none}.logolar{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.sat .logolar .arma{width:28px;height:28px;padding:4px}.sat>small{flex:none;max-width:45%}
 .ust>.cam{flex:none;white-space:nowrap}
+.durum.sol{text-align:left;padding:0 6px 6px}#yapis{margin:10px 0 2px}
