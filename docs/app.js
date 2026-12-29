@@ -91,9 +91,11 @@ async function surumBak() {
   if (YERLI) return null; sonBakis = Date.now();
   try { const r = await fetch('app.js', { cache: 'no-store' }), v = r.ok && /^const SURUM = '([^']{1,40})';$/m.exec(await r.text()); return v && v[1] !== SURUM ? v[1] : null; } catch (_) { return null; }
 }
+// Yenilenen sayfa kalınan yerden açılsın diye: gnc 1 = Ayarlar'daki güncelleme sürsün, 2 = çekerek yenileme sürsün.
+let gidiyor = false; const donYaz = x => { try { sessionStorage.setItem('futbol.don', JSON.stringify({ s, y: Math.max(0, scrollY), ...x })); } catch (_) {} };
 function surumeGec(v, gnc) {
   const e = oku('futbol.denendi'); if (e && e.v === v && Date.now() - e.t < 10 * 60e3) return false;   // yenileme eskiyi getirdiyse döngüye girme
-  yaz('futbol.denendi', { v, t: Date.now() }); try { sessionStorage.setItem('futbol.don', JSON.stringify({ s, y: scrollY, gnc })); } catch (_) {}
+  yaz('futbol.denendi', { v, t: Date.now() }); donYaz({ gnc }); gidiyor = true;
   location.reload(); return true;
 }
 async function kendiniYenile() {
@@ -110,6 +112,36 @@ async function hepsiniGuncelle(surumTamam) {
     : r.hata || !r.mac || !r.tablo ? 'Bir kısmı alınamadı. Eldeki bilgiler duruyor, birazdan yeniden dene.'
     : `Tamam: ${r.mac} maç ve ${r.tablo} puan tablosu yenilendi.` + (v ? ' Uygulamanın yeni sürümü birkaç dakika sonra gelecek.' : '');
   ciz(); takvimeYaz();
+}
+// Ekranı aşağı çekince yenileme. Safari sekmesinde hareketi Safari yapar (sayfayı yeniden yükler, kalınan yer pagehide ile korunur);
+// ana ekrandan açılan uygulamada iOS bunu sunmaz, hareketi cekKur izler.
+const cekK = document.createElement('div'); cekK.id = 'cek'; cekK.setAttribute('role', 'status'); document.body.append(cekK);
+let cekiyor = false, cekZ = 0;
+function cekGoster(y, oran, don) { clearTimeout(cekZ); cekK.innerHTML = `<i class="${don ? 'don' : ''}" style="transform:rotate(${Math.round(oran * 270)}deg)"></i>${esc(y)}`; cekK.style.opacity = Math.min(1, oran * 1.6); cekK.style.transform = `translate(-50%,${Math.round(Math.min(1, oran) * 60 - 60)}px)`; }
+const cekGizle = () => { cekK.style.opacity = 0; cekK.style.transform = 'translate(-50%,-60px)'; };
+async function cekGuncelle(surumTamam) {
+  if (cekiyor || guncelleniyor) return cekiyor || cekGizle(); cekiyor = true; cekGoster('Güncelleniyor…', 1, 1);
+  const uyu = n => new Promise(r => setTimeout(r, n, 'gec')), v = surumTamam ? null : await Promise.race([surumBak(), uyu(5000)]);
+  if (v && v !== 'gec' && !acikMac && !acikZil && s.sekme !== 'ekle' && surumeGec(v, 2)) return;
+  const r = await Promise.race([K.yenile(FAV, true).then(() => K.bitsin()), uyu(30e3)]); cekiyor = false;
+  cekGoster(r === 'gec' ? 'Bağlantı yavaş, yenileme sürüyor' : K.hata ? 'Bağlantı yok ya da eksik' : 'Güncellendi ✓', 1); cekZ = setTimeout(cekGizle, r === 'gec' || K.hata ? 3000 : 1500);
+}
+function cekKur() {
+  const ESIK = 95;
+  document.addEventListener('touchstart', e => {
+    if (cekiyor || guncelleniyor || e.touches.length !== 1 || scrollY > 0 || acikMac || acikZil) return;
+    // Dinleyiciler dokunulan öğede: ekran o sırada yeniden çizilirse olaylar belgeye ulaşmaz.
+    const h = e.target, x0 = e.touches[0].clientX, y0 = e.touches[0].clientY; let yon = 0, hazir = false;
+    const bit = () => { h.removeEventListener('touchmove', oyna); h.removeEventListener('touchend', birak); h.removeEventListener('touchcancel', vazgec); };
+    const vazgec = () => { bit(); if (!cekiyor) cekGizle(); }, birak = () => { bit(); if (hazir) cekGuncelle(); else if (!cekiyor) cekGizle(); };
+    const oyna = o => {
+      const p = o.touches[0], dy = p.clientY - y0, dx = Math.abs(p.clientX - x0);
+      if (o.touches.length !== 1 || scrollY > 0) return vazgec();
+      if (!yon) { if (Math.max(dx, Math.abs(dy)) < 10) return; if (dy < dx * 1.5) return vazgec(); yon = 1; }
+      hazir = dy >= ESIK; cekGoster(hazir ? 'Bırak, güncellensin' : 'Güncellemek için çek', Math.max(0, Math.min(1, dy / ESIK)));
+    };
+    h.addEventListener('touchmove', oyna, { passive: true }); h.addEventListener('touchend', birak); h.addEventListener('touchcancel', vazgec);
+  }, { passive: true });
 }
 // Mac'in günlük takvim denetimi buradan çağırır: maç saatleri yenilenir, takvim yeniden yazılır. İnternet yoksa birkaç kez denenir.
 async function denetle() {
@@ -220,7 +252,7 @@ const E = {
     let h = `<div class="ust">${geri()}<h1 class="kucuk">Ayarlar</h1></div>` + kart('★ Favori takımlar', [`<button class="sat" data-git="ekle"><span>${FAV.length} takım seçili<div class="logolar">${f.map(i => arma(i)).join('')}</div></span><small>Değiştir ›</small></button>`])
       + kart('★ Favori ligler', LIGLER.map(x => `<button class="sat ${FAVLIG.has(x.k) ? 'acik' : ''}" data-favlig="${x.k}"><img class="slogo" alt="" src="${esc(resim(x.logo, 80))}">${esc(x.ad)}<i>${FAVLIG.has(x.k) ? '★' : '+'}</i></button>`));
     h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar ve ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
-    h += `<div class="kart"><div class="kb">Güncelle</div><div class="durum sol">Skorlar${YERLI ? '' : ' ve uygulama'} kendiliğinden yenilenir. Bir şey eksik ya da takılı görünürse buna dokun: ${YERLI ? '' : 'yeni sürüme bakılır, '}bütün maçlar ve puan tabloları baştan alınır.</div><div class="saatler"><button class="cip" data-guncelle="1" ${guncelleniyor ? 'disabled' : ''}>${guncelleniyor ? 'Güncelleniyor…' : 'Şimdi güncelle'}</button></div>${gnc ? `<div class="durum">${esc(gnc)}</div>` : ''}</div>`;
+    h += `<div class="kart"><div class="kb">Güncelle</div><div class="durum sol">Skorlar${YERLI ? '' : ' ve uygulama'} kendiliğinden yenilenir. Bir şey eksik ya da takılı görünürse buna dokun: ${YERLI ? '' : 'yeni sürüme bakılır, '}bütün maçlar ve puan tabloları baştan alınır.${YERLI ? '' : ' Yalnız skorları tazelemek için herhangi bir sayfanın en üstünde ekranı aşağı çek.'}</div><div class="saatler"><button class="cip" data-guncelle="1" ${guncelleniyor ? 'disabled' : ''}>${guncelleniyor ? 'Güncelleniyor…' : 'Şimdi güncelle'}</button></div>${gnc ? `<div class="durum">${esc(gnc)}</div>` : ''}</div>`;
     if (!TK) return h + kart('🔔 Uyarılar', ['<div class="durum">Uyarılar Mac\'teki MAFutbol\'un Ayarlar sayfasında kurulur, bu cihaza Takvim uygulamasından gelir.</div>']) + altBilgi();
     h += kart('🔔 Genel uyarılar', [genel('fav', 'Favori takımlarımın bütün maçları', FAV.length + ' takım'), genel('favlig', 'Favori liglerimin bütün maçları', ligler || 'Önce yukarıdan favori lig seç'),
       `<button class="sat" data-zil="gun:"><span>Günün maçları<br><em>Maç olan günlerde “Bugün şu maçlar var”</em></span><small>${ZIL.gun ? 'Saat ' + String(ZIL.gun.s).padStart(2, '0') + ':00<br>' + GUNK[ZIL.gun.k] : 'Kapalı'}</small></button>`]);
@@ -270,7 +302,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '27 Aralık 23.20';
+const SURUM = '29 Aralık 07.12';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -372,8 +404,11 @@ window.Futbol = { sekme, ayarlar: () => { if (s.sekme !== 'ayar') git({ sekme: '
 if (location.protocol === 'mafutbol:') document.body.classList.add('masaustu');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 let don = null; try { don = JSON.parse(sessionStorage.getItem('futbol.don')); sessionStorage.removeItem('futbol.don'); } catch (_) {}
+// t: sayfayı Safari yeniledi. Yalnız az önceki yenilemede kalınan yere dönülür.
+if (don && don.t && (Date.now() - don.t > 15e3 || (performance.getEntriesByType('navigation')[0] || {}).type !== 'reload')) don = null;
 if (don && don.s && E[don.s.sekme]) s = don.s; else don = null;
+if (!YERLI) { addEventListener('pagehide', () => { if (!gidiyor) donYaz({ gnc: 2, t: Date.now() }); }); if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) cekKur(); }
 history.replaceState({ s, y: 0 }, '');
 hazirla(); ciz(1); if (don) scrollTo(0, don.y || 0);
-if (don && don.gnc) hepsiniGuncelle(1); else K.yenile(FAV);
+if (don && don.gnc === 2) cekGuncelle(1); else if (don && don.gnc) hepsiniGuncelle(1); else K.yenile(FAV);
 })();

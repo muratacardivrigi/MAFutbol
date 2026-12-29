@@ -102,3 +102,5 @@ tr[data-takim]{cursor:pointer}
 .ince .cip{padding:7px 13px;font-size:13px}.ince{margin-bottom:0}
 .gunk{margin-top:20px}.gunk .mac{min-height:54px;margin-top:6px;background:rgba(255,255,255,.075)}
 .gunb{display:flex;align-items:center;justify-content:space-between;margin:0 4px 2px;padding-left:11px;border-left:4px solid var(--g);border-radius:3px;font-weight:800;font-size:16px;line-height:1.35}.gunb span{font-size:13px;font-weight:600;opacity:.6}
+#cek{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translate(-50%,-60px);opacity:0;z-index:4;pointer-events:none;display:flex;align-items:center;gap:9px;padding:10px 17px;border-radius:99px;background:rgba(30,35,46,.96);border:1px solid rgba(255,255,255,.18);font-weight:700;font-size:14px;white-space:nowrap;transition:opacity .2s,transform .2s}
+#cek i{width:15px;height:15px;border-radius:50%;border:2.5px solid var(--v);border-right-color:transparent}#cek i.don{animation:don .8s linear infinite}@keyframes don{to{rotate:360deg}}
