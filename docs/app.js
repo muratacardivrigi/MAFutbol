@@ -314,7 +314,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '30 Aralık 09.30';
+const SURUM = '30 Aralık 09.42';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -341,19 +341,28 @@ const I = {
   takim: ['Takımlarım', '<path d="M12 3.5l7.5 2.5v5.5c0 4.5-3.200 7.5-7.5 9-4.3-1.5-7.5-4.5-7.5-9V6z"/><path d="M12 8.3l1.200 2.5 2.700.3-2 1.800.6 2.700-2.5-1.400-2.5 1.400.6-2.700-2-1.800 2.700-.3z"/>']
 };
 const SEKME = { ligIci: 'lig', takimIci: null, ekle: null, ayar: null };
-function ciz(yukari) {
-  let a = '#0f766e', b = '#1d4ed8'; const st = document.body.style;
-  const L = s.sekme === 'puan' ? LIGLER.find(l => l.k === s.puan) : s.sekme === 'ligIci' ? (s.ligK === 'fifa.world' ? DK : LIGLER.find(l => l.k === s.ligK)) : null;
-  if (L) { a = L.a; b = L.b; } if (s.sekme === 'takimIci') { a = renk(s.takimK); b = renk2(s.takimK); }
+// Zemin rengi sayfaya göre; yumuşak değişsin diye yalnız #zemin üzerinde durur.
+function zemin(x) {
+  let a = '#0f766e', b = '#1d4ed8'; const st = $('#zemin').style;
+  const L = x.sekme === 'puan' ? LIGLER.find(l => l.k === x.puan) : x.sekme === 'ligIci' ? (x.ligK === 'fifa.world' ? DK : LIGLER.find(l => l.k === x.ligK)) : null;
+  if (L) { a = L.a; b = L.b; } if (x.sekme === 'takimIci') { a = renk(x.takimK); b = renk2(x.takimK); }
   st.setProperty('--r1', a); st.setProperty('--r2', b);
+}
+// Alt çubuk bir kez kurulur; seçim balonu (--i) kayarak yer değiştirir.
+function cubukSec(k, i) {
+  const c = $('#alt'); if (!c.children.length) c.innerHTML = Object.entries(I).map(([k, v]) => `<button data-sekme="${k}"><svg viewBox="0 0 24 24">${v[1]}</svg>${v[0]}</button>`).join('');
+  const n = Object.keys(I).indexOf(k); c.classList.toggle('yok', n < 0); if (n >= 0) c.style.setProperty('--i', i ?? n);
+  for (const b of c.children) b.classList.toggle('sec', b.dataset.sekme === k);
+}
+function gunOrtala(kap, y) { const q = kap.querySelector('.gun.sec'); if (q) { const p = q.parentNode; p.scrollLeft = y ?? q.offsetLeft - p.offsetLeft - p.clientWidth / 2 + q.clientWidth / 2; } }
+function ciz(yukari) {
+  zemin(s);
   // Arama yazılırken veri gelirse yazı kutusu yeniden kurulmasın (klavye kapanır): yalnız liste tazelenir.
-  const kutu = $('#ara'), y = document.querySelector('.gunler') && !yukari ? $('.gunler').scrollLeft : null, h = E[s.sekme]();
+  const kutu = $('#ara'), y = $('#m .gunler') && !yukari ? $('#m .gunler').scrollLeft : null, h = E[s.sekme]();
   if (kutu && s.sekme === 'ekle') { const d = document.createElement('div'); d.innerHTML = h; $('#liste').innerHTML = d.querySelector('#liste').innerHTML; }
   // Aynı içerik yeniden kurulmaz: 30 saniyelik yenilemede armalar titremesin.
-  else if (h !== sonH || yukari) { $('#m').innerHTML = h; sonH = h; }
-  const sec = s.sekme in SEKME ? SEKME[s.sekme] || s.kok : s.sekme;
-  $('#alt').innerHTML = Object.entries(I).map(([k, v]) => `<button class="${k === sec ? 'sec' : ''}" data-sekme="${k}"><svg viewBox="0 0 24 24">${v[1]}</svg>${v[0]}</button>`).join('');
-  const q = $('.gun.sec'); if (q) { const p = q.parentNode; p.scrollLeft = y ?? q.offsetLeft - p.offsetLeft - p.clientWidth / 2 + q.clientWidth / 2; }
+  else if (h !== sonH || yukari) { if (yan && yan.h === h) $('#m').replaceChildren(...yan.ic.childNodes); else $('#m').innerHTML = h; sonH = h; }
+  if (!$('#alt').classList.contains('surukle')) cubukSec(kok()); gunOrtala($('#m'), y);
   yaprak(); if (yukari) scrollTo(0, 0);
 }
 // Geri gitme tarayıcı geçmişiyle: iPhone'da kenardan kaydırma da çalışır.
@@ -366,31 +375,59 @@ addEventListener('popstate', e => { acikMac = acikZil = null; if (e.state && e.s
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 function sekme(k) { if (s.sekme === k && k === 'mac') return guncelle({ gun: bugun() }, 1); duzen = false; arama = ''; acikMac = null; guncelle({ sekme: k, kok: k, takimK: undefined, ligK: undefined, ...(k === 'mac' ? { gun: bugun() } : {}) }, 1); }
-// Parmakla sağa sola: ana sayfaların üzerinde komşu menüye geçer; alttaki çubukta parmağın altındaki menü seçilir.
+// Parmakla sağa sola: ana sayfaların üzerinde komşu menü parmakla birlikte yandan gelir, bırakınca yerine süzülür.
+// Alttaki çubukta parmağın altındaki menü seçilir; çubuğa dokununca sayfa yumuşakça belirir.
 // Ekranın kenarı iOS'un geri hareketine, yana kayan şeritler (günler, lig düğmeleri) kendilerine bırakılır. İç sayfalarda yalnız çubuk çalışır.
+// Cihazda "Hareketi Azalt" açık olsa da geçiş yumuşaktır: kullanıcı böyle istedi.
+const YUMUSAK = 'cubic-bezier(.25,.6,.3,1)';
+let yan = null, gecis = null;   // yan: gelen sayfanın katmanı · gecis: süren süzülme
+function yanSil() { if (yan) yan.d.remove(); yan = null; }
+function yanKur(k) {
+  if (yan && yan.k === k) return; yanSil(); if (!k) return;
+  const e = s; let h; try { s = { ...s, sekme: k, kok: k, takimK: undefined, ligK: undefined, ...(k === 'mac' ? { gun: bugun() } : {}) }; h = E[k](); } finally { s = e; }
+  const d = document.createElement('div'), ic = document.createElement('main'); d.id = 'yan'; d.setAttribute('aria-hidden', 'true'); ic.innerHTML = h; d.append(ic); $('#alt').before(d); yan = { k, h, d, ic }; gunOrtala(ic);
+}
+function gecisBitir() { if (!gecis) return; const g = gecis; gecis = null; clearTimeout(g.z); if (g.k) sekme(g.k); g.a.forEach(x => x.cancel()); $('#m').style.transform = ''; yanSil(); }
+// k: yerine oturacak menü (boşsa eski sayfaya dönülür), yon: gelen sayfa sağdaysa 1, soldaysa -1
+// Süre, süzülme parmağın hızıyla başlasın diye hesaplanır (eğrinin ilk eğimi 2,4).
+function suzul(k, dx, yon, hiz) {
+  const W = innerWidth, son = k ? -yon * W : 0, sure = Math.round(Math.max(k ? 300 : 220, Math.min(k ? 430 : 300, 2.4 * Math.abs(son - dx) / Math.max(hiz, .1)))), ayar = { duration: sure, easing: YUMUSAK, fill: 'forwards' };
+  const a = [$('#m').animate([{ transform: $('#m').style.transform || 'none' }, { transform: `translate3d(${son}px,0,0)` }], ayar)];
+  if (yan) a.push(yan.d.animate([{ transform: yan.d.style.transform }, { transform: `translate3d(${son + yon * W}px,0,0)` }], ayar));
+  $('#alt').classList.remove('surukle'); cubukSec(k || s.sekme); if (k) zemin({ ...s, sekme: k });
+  gecis = { k, a, z: setTimeout(gecisBitir, sure + 20) };
+}
+function belir(k) {
+  const L = Object.keys(I), n = L.indexOf(kok()), y = L.indexOf(k) - n; sekme(k);
+  if (!YERLI && y) $('#m').animate([{ opacity: .1, transform: `translate3d(${y > 0 ? 26 : -26}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: YUMUSAK });
+}
 function kaydirKur() {
   const SIRA = Object.keys(I), kutu = $('#m'), cubuk = $('#alt'), KENAR = 28;
+  document.addEventListener('touchstart', gecisBitir, { passive: true, capture: true });
   document.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || acikMac || acikZil) return;
-    const h = e.target, x0 = e.touches[0].clientX, y0 = e.touches[0].clientY, t0 = Date.now(), cb = cubuk.contains(h), n = SIRA.indexOf(s.sekme); let yon = 0, dx = 0;
-    if (!cb) { const k = h.closest('.gunler,.cipler'); if (n < 0 || duzen || x0 < KENAR || x0 > innerWidth - KENAR || (k && k.scrollWidth > k.clientWidth + 1)) return; }
-    const alti = () => { const r = cubuk.getBoundingClientRect(); return SIRA[Math.max(0, Math.min(SIRA.length - 1, Math.floor((x0 + dx - r.left) / r.width * SIRA.length)))]; };
-    const isaret = k => cubuk.querySelectorAll('button').forEach(b => b.classList.toggle('uz', b.dataset.sekme === k));
+    const h = e.target, x0 = e.touches[0].clientX, y0 = e.touches[0].clientY, cb = cubuk.contains(h), n = SIRA.indexOf(s.sekme); let yon = 0, dx = 0, bas = 0, iz = [];
+    if (!cb) { const k = h.closest && h.closest('.gunler,.cipler'); if (n < 0 || duzen || x0 < KENAR || x0 > innerWidth - KENAR || (k && k.scrollWidth > k.clientWidth + 1)) return; }
+    const yer = () => { const r = cubuk.getBoundingClientRect(); return Math.max(0, Math.min(SIRA.length - 1, (x0 + dx - r.left) / r.width * SIRA.length - .5)); };
+    const komsu = () => SIRA[n + (dx < 0 ? 1 : -1)];
     const bit = () => { h.removeEventListener('touchmove', oyna); h.removeEventListener('touchend', birak); h.removeEventListener('touchcancel', vazgec); };
-    const don = () => { const y = kutu.style.transform; kutu.style.transform = ''; if (y) kutu.animate([{ transform: y }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); isaret(); };
-    const vazgec = () => { bit(); don(); };
+    const vazgec = () => { bit(); if (!yon) return; if (cb) { cubuk.classList.remove('surukle'); cubukSec(kok()); } else suzul(null, dx, dx < 0 ? 1 : -1, 1); };
     const birak = () => {
-      bit(); if (!yon) return;
-      if (cb) { const k = alti(); isaret(); if (k !== s.sekme) sekme(k); return; }
-      const k = SIRA[n + (dx < 0 ? 1 : -1)], m = Math.abs(dx);
-      if (!k || s.sekme !== SIRA[n] || !(m > 70 || (m > 30 && m / (Date.now() - t0) > .4))) return don();
-      kutu.style.transform = ''; sekme(k); kutu.animate([{ transform: `translateX(${dx < 0 ? 70 : -70}px)`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+      if (!yon) return bit();
+      if (cb) { bit(); const k = SIRA[Math.round(yer())]; cubuk.classList.remove('surukle'); if (k !== s.sekme) belir(k); else cubukSec(k); return; }
+      const t = Date.now(), i = iz.find(x => t - x[0] < 90) || iz[iz.length - 1], v = (dx - i[1]) / Math.max(1, t - i[0]), ileri = v * dx > 0, m = Math.abs(dx);
+      if (!komsu() || s.sekme !== SIRA[n] || !(ileri && Math.abs(v) > .3 ? m > 24 : m > 80 && Math.abs(v) < .3)) return vazgec();
+      bit(); suzul(komsu(), dx, dx < 0 ? 1 : -1, Math.abs(v));
     };
     const oyna = o => {
       if (o.touches.length !== 1) return vazgec();
-      const dy = Math.abs(o.touches[0].clientY - y0); dx = o.touches[0].clientX - x0;
-      if (!yon) { if (Math.max(Math.abs(dx), dy) < 10) return; if (Math.abs(dx) < dy * 1.5) return vazgec(); yon = 1; }
-      if (cb) isaret(alti()); else kutu.style.transform = `translateX(${Math.round(dx * (SIRA[n + (dx < 0 ? 1 : -1)] ? .4 : .12))}px)`;
+      const ham = o.touches[0].clientX - x0, dy = Math.abs(o.touches[0].clientY - y0);
+      if (!yon) { if (Math.max(Math.abs(ham), dy) < 10) return; if (Math.abs(ham) < dy * 1.5) return bit(); yon = 1; bas = ham; if (cb) cubuk.classList.add('surukle'); }
+      if (cb) { dx = ham; const y = yer(); return cubukSec(SIRA[Math.round(y)], y); }
+      dx = ham - bas; iz.push([Date.now(), dx]); if (iz.length > 12) iz.shift();   // eşik kadar geriden başlar: ilk anda sıçramaz
+      const k = dx ? komsu() : null; yanKur(k); const g = k ? dx : dx * .25;
+      kutu.style.transform = `translate3d(${g}px,0,0)`;
+      if (yan) { yan.d.style.transform = `translate3d(${dx + (dx < 0 ? innerWidth : -innerWidth)}px,0,0)`; cubuk.classList.add('surukle'); cubukSec(Math.abs(dx) > innerWidth / 2 ? k : s.sekme, n - dx / innerWidth); }
     };
     h.addEventListener('touchmove', oyna, { passive: true }); h.addEventListener('touchend', birak); h.addEventListener('touchcancel', vazgec);
   }, { passive: true });
@@ -409,7 +446,7 @@ document.addEventListener('click', e => {
   else if (d.sure) zilSec(+d.sure);
   else if (d.gunsec) gunSec(d.gunsec);
   else if (d.zilkaydet) zilKaydet();
-  else if (d.sekme) sekme(d.sekme);
+  else if (d.sekme) belir(d.sekme);
   else if (d.gun) guncelle({ gun: d.gun }, 1);
   else if (d.tgun) guncelle({ gun: d.tgun });
   else if (d.ay) { const a = new Date(s.ay); guncelle({ ay: +new Date(a.getFullYear(), a.getMonth() + +d.ay, 1) }); }
