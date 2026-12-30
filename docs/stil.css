@@ -82,7 +82,7 @@ h1.kucuk{font-size:23px}
 .ara2{width:100%;border:0;outline:0;border-radius:16px;background:rgba(255,255,255,.12);padding:13px 16px;font-size:16px;font-weight:600;margin-bottom:12px}.ara2::placeholder{color:rgba(255,255,255,.55)}
 .sat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(0,0,0,.27);border-radius:16px;padding:8px 12px;margin-top:5px;font-weight:700;font-size:16px}.sat .arma{width:36px;height:36px;padding:5px}
 .sat i{margin-left:auto;font-style:normal;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:19px;font-weight:800}.sat.acik i{background:var(--v);color:#0d1117;font-size:15px}
-tr[data-takim]{cursor:pointer}
+tr[data-takim],tr[data-tablo]{cursor:pointer}
 #ortu{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:5;display:flex;align-items:flex-end;justify-content:center}
 .yap{width:100%;max-width:620px;max-height:86vh;overflow:auto;border-radius:30px 30px 0 0;background:#151a23;padding:14px 14px calc(env(safe-area-inset-bottom) + 20px)}
 @media(min-width:700px){#ortu{align-items:center}.yap{border-radius:30px;padding-bottom:18px}}
@@ -104,3 +104,6 @@ tr[data-takim]{cursor:pointer}
 .gunb{display:flex;align-items:center;justify-content:space-between;margin:0 4px 2px;padding-left:11px;border-left:4px solid var(--g);border-radius:3px;font-weight:800;font-size:16px;line-height:1.35}.gunb span{font-size:13px;font-weight:600;opacity:.6}
 #cek{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translate(-50%,-60px);opacity:0;z-index:4;pointer-events:none;display:flex;align-items:center;gap:9px;padding:10px 17px;border-radius:99px;background:rgba(30,35,46,.96);border:1px solid rgba(255,255,255,.18);font-weight:700;font-size:14px;white-space:nowrap;transition:opacity .2s,transform .2s}
 #cek i{width:15px;height:15px;border-radius:50%;border:2.5px solid var(--v);border-right-color:transparent}#cek i.don{animation:don .8s linear infinite}@keyframes don{to{rotate:360deg}}
+button.kb{width:100%;text-align:left}button.kb span{white-space:nowrap}
+tr.vur td{box-shadow:inset 0 2px #fff,inset 0 -2px #fff}tr.vur td:last-child{box-shadow:inset 0 2px #fff,inset 0 -2px #fff,inset -2px 0 #fff}
+.yap table{margin-top:8px}.yap td{background:rgba(255,255,255,.075)}.yap tr.ben td{background:color-mix(in srgb,var(--t) 55%,rgba(0,0,0,.35))}
