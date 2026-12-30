@@ -272,7 +272,7 @@ const E = {
     const genel = (t, b, alt) => `<button class="sat" data-zil="${t}:"><span>${b}<br><em>${alt}</em></span><small>${sureler(ZIL[t])}</small></button>`;
     const ligler = LIGLER.filter(x => FAVLIG.has(x.k)).map(x => esc(x.kisa)).join(', '), f = FAV.filter(i => T[i]);
     let h = `<div class="ust">${geri()}<h1 class="kucuk">Ayarlar</h1></div>` + kart('★ Favori takımlar', [`<button class="sat" data-git="ekle"><span>${FAV.length} takım seçili<div class="logolar">${f.map(i => arma(i)).join('')}</div></span><small>Değiştir ›</small></button>`])
-      + kart('🎾 Favori tenisçiler', [`<button class="sat" data-git="tekle"><span>${TN.fav().length} oyuncu seçili<br><em>${esc(TN.adlar())}</em></span><small>Değiştir ›</small></button>`])
+      + kart('🎾 Favori tenisçiler', [`<button class="sat" data-git="tekle"><span>${TN.fav().length} oyuncu seçili<br><em>${esc(TN.adlar())}</em></span><small>Değiştir ›</small></button>`, '<button class="sat" data-git="tfoto"><span>Fotoğraf kaynakları</span><small>›</small></button>'])
       + kart('★ Favori ligler', LIGLER.map(x => `<button class="sat ${FAVLIG.has(x.k) ? 'acik' : ''}" data-favlig="${x.k}">${logo(x, 80, 'slogo')}${esc(x.ad)}<i>${FAVLIG.has(x.k) ? '★' : '+'}</i></button>`));
     h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar, tenisçiler, tenis turnuvaları, favori ligler ve eklediğin ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
     h += `<div class="kart"><div class="kb">Güncelle</div><div class="durum sol">Skorlar${YERLI ? '' : ' ve uygulama'} kendiliğinden yenilenir. Bir şey eksik ya da takılı görünürse buna dokun: ${YERLI ? '' : 'yeni sürüme bakılır, '}bütün maçlar ve puan tabloları baştan alınır.${YERLI ? '' : ' Yalnız skorları tazelemek için herhangi bir sayfanın en üstünde ekranı aşağı çek.'}</div><div class="saatler"><button class="cip" data-guncelle="1" ${guncelleniyor ? 'disabled' : ''}>${guncelleniyor ? 'Güncelleniyor…' : 'Şimdi güncelle'}</button></div>${gnc ? `<div class="durum">${esc(gnc)}</div>` : ''}</div>`;
@@ -338,7 +338,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '30 Aralık 11.06';
+const SURUM = '30 Aralık 12.00';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -379,7 +379,7 @@ const sayfa = k => (k in I || k in IT ? sporDugme() : '') + E[k]();
 // Açık sporun bilgisi yenilenir; Mac'te takvim uyarıları için futbol hep yenilenir.
 function yenile(zorla) { if (s.spor !== 'tenis') return K.yenile(FAV, zorla); if (TK) K.yenile(FAV); return TN.yenile(zorla); }
 function sporSec(x) { if (x === s.spor) return; sekme(x === 'tenis' ? 'tmac' : 'mac'); yenile(); }
-const SEKME = { ligIci: 'lig', ligekle: 'lig', takimIci: null, ekle: null, ayar: null, ttur: 'tturnuva', toyun: null, tekle: null };
+const SEKME = { ligIci: 'lig', ligekle: 'lig', takimIci: null, ekle: null, ayar: null, ttur: 'tturnuva', toyun: null, tekle: null, tfoto: null };
 // Zemin rengi sayfaya göre; yumuşak değişsin diye yalnız #zemin üzerinde durur.
 function zemin(x) {
   let a = '#0f766e', b = '#1d4ed8'; const st = $('#zemin').style;
@@ -505,6 +505,7 @@ document.addEventListener('click', e => {
   else if (d.git === 'ligekle') git({ sekme: 'ligekle' });
   else if (d.git === 'tekle') { git({ sekme: 'tekle' }); TN.yenile(); }
   else if (d.git === 'ayar') git({ sekme: 'ayar' });
+  else if (d.git === 'tfoto') git({ sekme: 'tfoto' });
   else if (d.favlig) favLigDegis(d.favlig);
   else if (d.tasi) d.tasi === 'kopyala' ? favKopyala() : favYapistir();
   else if (d.guncelle) hepsiniGuncelle();

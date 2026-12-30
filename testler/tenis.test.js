@@ -31,7 +31,7 @@ test('turnuva ucu: tie-break, çekilme, maça çıkmama', () => {
 });
 test('sıralama', () => {
   const r = T.siraCoz({ rankings: [{ ranks: [{ current: 2, previous: 5, points: 100.0, athlete: { id: '2', displayName: 'B', flagAltText: 'Kazakhstan', age: 27, flag: { href: 'https://a.espncdn.com/i/teamlogos/countries/500/kaz.png' } } }, { current: 1, previous: 1, points: 200, athlete: { id: '1', displayName: 'A', flagAltText: 'USA', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/usa.png' } }] }] });
-  is.deepEqual(r[1], { i: '2', n: 'B', u: 'kaz', ul: 'Kazakistan', s: 2, o: 5, p: 100, y: 27 }); is.equal(r[0].ul, 'ABD'); is.equal(r[0].u, 'usa'); is.deepEqual(T.siraCoz({}), []);
+  is.deepEqual(r[1], { i: '2', n: 'B', u: 'kaz', ul: 'Kazakistan', s: 2, o: 5, p: 100, y: 27, f: 0 }); is.equal(r[0].ul, 'ABD'); is.equal(r[0].u, 'usa'); is.deepEqual(T.siraCoz({}), []);
 });
 test('canlı: yalnız maç varken ve küçük uçtan sorulur', async () => {
   const { k, istek, ilerle } = kur(u => gun(gmac('2', hal('in'), '2027-01-20T11:00Z', [oy('7', 'C', 'home', { linescores: set(3) }), oy('8', 'D', 'away', { linescores: set(4) })])));
@@ -79,4 +79,9 @@ test('turnuva bilgisi: resmî takvimdeki sayılar, düzey yalnız 2027 ve sonras
   is.deepEqual([n.GS, n.F, n['1000'], n['500'], n['250']], [4, 1, 10, 17, 22]); is.equal(new Set([...T.TB.values()].map(b => b.ad)).size, T.TB.size, 'aynı ad iki kez geçmez');
   is.deepEqual([T.bilgi('970-2027').duzey, T.bilgi('970-2027').u, T.bilgi('970-2026').duzey, T.bilgi('154-2026').duzey, T.bilgi('382-2027').duzey, T.bilgi('99999-2027')], ['WTA 500', 'Avustralya', '', 'Grand Slam', 'Sezon finali', null]);
   for (const s of T.SLAM) is.equal(T.bilgi(s.no).ad, s.ad);
+});
+test('fotoğraf kaynakları: her fotoğrafın çekeni ve lisansı yazılı, her kaydın dosyası var', () => {
+  const fs = require('node:fs'), yol = require('node:path').join(__dirname, '../docs/'); globalThis.window = {}; require('../docs/tenis-foto.js'); const F = globalThis.window.TenisFoto; delete globalThis.window;
+  is.deepEqual(fs.readdirSync(yol + 'foto').filter(x => !x.startsWith('.')).sort(), Object.keys(F).map(i => i + '.jpg').sort());
+  for (const i in F) { is.ok(/^\d+$/.test(i)); is.equal(F[i].length, 4); is.ok(F[i].every(x => typeof x === 'string' && x), i); is.ok(/^(CC |CC0|Kamu)/.test(F[i][2]), F[i][2]); }
 });

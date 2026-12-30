@@ -8,7 +8,7 @@ import WebKit
 final class SayfaDosyalari: NSObject, WKURLSchemeHandler {
     static let sema = "mafutbol"
     private let kok: URL = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("web", isDirectory: true)
-    private let tur = ["html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png", "webmanifest": "application/manifest+json"]
+    private let tur = ["html": "text/html", "js": "text/javascript", "css": "text/css", "png": "image/png", "jpg": "image/jpeg", "webmanifest": "application/manifest+json"]
 
     func webView(_ webView: WKWebView, start gorev: any WKURLSchemeTask) {
         guard let u = gorev.request.url else { return gorev.didFailWithError(URLError(.badURL)) }

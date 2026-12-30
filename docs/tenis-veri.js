@@ -143,7 +143,7 @@ function turCoz(e, yaz) {
 }
 function siraCoz(d) {
   const l = (((d.rankings || [])[0]) || {}).ranks || [];
-  return l.map(e => { const a = e.athlete || {}, u = bayrak(a.flag); return { i: String(a.id || ''), n: AD[a.id] || ADLAR[a.displayName] || a.displayName || '?', u, ul: ULKE[a.flagAltText] || a.flagAltText || '', s: Number(e.current) || 0, o: Number(e.previous) || 0, p: Math.round(Number(e.points) || 0), y: Number(a.age) || 0 }; }).filter(x => x.i && x.s).sort((a, b) => a.s - b.s);
+  return l.map(e => { const a = e.athlete || {}, u = bayrak(a.flag); return { i: String(a.id || ''), n: AD[a.id] || ADLAR[a.displayName] || a.displayName || '?', u, ul: ULKE[a.flagAltText] || a.flagAltText || '', s: Number(e.current) || 0, o: Number(e.previous) || 0, p: Math.round(Number(e.points) || 0), y: Number(a.age) || 0, f: a.headshot ? 1 : 0 }; }).filter(x => x.i && x.s).sort((a, b) => a.s - b.s);
 }
 // ESPN günü ABD doğu saatiyledir: Türkiye'nin bir günü iki ESPN gününe yayılır.
 const etGunleri = bas => [V.espnGunu(bas), V.espnGunu(bas + GUNMS - 1)];
@@ -153,7 +153,7 @@ class TenisKaynak {
   constructor({ al, oku, sakla, degisti, simdi }) {
     this.al = al; this.sakla = sakla || (() => {}); this.degisti = degisti || (() => {}); this.simdi = simdi || (() => Date.now());
     let d = null; try { d = oku && oku(); } catch (_) {}
-    this.d = d && d.s === 1 && d.m && d.p && d.e && d.z && Array.isArray(d.r) ? d : bos(); this.hata = 0; this.suren = new Map(); this.fav = {};   // fav: favori turnuvalar { numara: 'aygün' }
+    this.d = d && d.s === 1 && d.m && d.p && d.e && d.z && Array.isArray(d.r) ? d : bos(); this.hata = 0; this.suren = new Map(); this.fav = {}; if (this.d.r.length && !('f' in this.d.r[0])) this.d.z.r = 0;   // fav: favori turnuvalar { numara: 'aygün' }
   }
   oyuncu(id, x) { const e = this.d.p[id]; this.d.p[id] = { n: x.n, u: x.u || (e && e.u) || '' }; }
   etkinlik(id, x) { this.d.e[id] = { ...this.d.e[id], ...x }; }

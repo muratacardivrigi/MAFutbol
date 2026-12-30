@@ -14,7 +14,8 @@ swift build -c release
 osascript -e 'if application "MAFutbol" is running then quit app "MAFutbol"' >/dev/null 2>&1 || true; sleep 1
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web"
 cp .build/release/MAFutbol "$APP/Contents/MacOS/"; cp Info.plist "$APP/Contents/"; cp AppIcon.icns "$APP/Contents/Resources/"
-cp docs/index.html docs/stil.css docs/veri.js docs/tenis-veri.js docs/tenis.js docs/app.js docs/manifest.webmanifest docs/simge-180.png "$APP/Contents/Resources/web/"
+cp docs/index.html docs/stil.css docs/veri.js docs/tenis-veri.js docs/tenis-foto.js docs/tenis.js docs/app.js docs/manifest.webmanifest docs/simge-180.png "$APP/Contents/Resources/web/"
+cp docs/foto/*.jpg "$APP/Contents/Resources/web/"   # uygulama yalnız düz dosya adı sunar
 codesign --force --deep --sign "$SIGN_ID" "$APP"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 open "$APP"
