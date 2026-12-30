@@ -68,9 +68,9 @@ body.masaustu main{padding-top:44px}
 h1.kucuk{font-size:23px}
 #alt{width:min(500px,calc(100% - 20px))}#alt button{padding-inline:0;min-width:0;white-space:nowrap}
 .durum{font-size:12px;font-weight:600;opacity:.75;text-align:center;padding:14px 0 4px}
-.lgk{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border-radius:26px;padding:18px;margin-bottom:12px;min-height:104px;background:linear-gradient(125deg,var(--a),var(--b));position:relative;overflow:hidden}
+.lgk{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border-radius:22px;padding:11px 16px;margin-bottom:9px;min-height:70px;background:linear-gradient(125deg,var(--a),var(--b));position:relative;overflow:hidden}
 .lgk:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 34px,rgba(255,255,255,.06) 34px 62px,transparent 62px 90px)}
-.lgk>*{position:relative}.lgk .llogo{width:62px;height:62px;object-fit:contain;flex:none}.lgk b{font-size:21px;font-weight:800;display:block;line-height:1.15}.lgk small{font-size:14px;font-weight:600;opacity:.85;display:block;margin-top:4px;line-height:1.35}
+.lgk>*{position:relative}.lgk .llogo{width:46px;height:46px;object-fit:contain;flex:none}.lgk b{font-size:19px;font-weight:800;display:block;line-height:1.15}.lgk small{font-size:13.5px;font-weight:600;opacity:.85;display:block;margin-top:3px;line-height:1.25}
 .lgk i{margin-left:auto;font-style:normal;font-size:26px;font-weight:700;opacity:.7}
 .tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:9px}
 .tg button{position:relative;border-radius:20px;padding:13px 5px 11px;text-align:center;font-weight:700;font-size:13.5px;line-height:1.15;background:linear-gradient(160deg,color-mix(in srgb,var(--t) 72%,transparent),rgba(0,0,0,.35)),rgba(0,0,0,.3);display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -89,7 +89,7 @@ tr[data-takim],tr[data-tablo]{cursor:pointer}
 .yap .kahr{margin-bottom:10px}.yap .kahr button{font-weight:800}
 .ol{display:grid;grid-template-columns:1fr 52px 1fr;align-items:center;font-weight:700;font-size:15px;padding:7px 8px}.ol span{text-align:center;opacity:.7;font-size:13px}.ol div:first-child{text-align:right}
 .kapat{display:block;width:100%;background:rgba(255,255,255,.12);border-radius:18px;padding:14px;font-weight:800;margin-top:12px}
-@media(max-width:430px){#alt button{font-size:11px}.lgk{min-height:92px;padding:15px}.lgk .llogo{width:52px;height:52px}.lgk b{font-size:19px}}
+@media(max-width:430px){#alt button{font-size:11px}.lgk{min-height:64px;padding:9px 14px}.lgk .llogo{width:42px;height:42px}.lgk b{font-size:18px}}
 .zil.acik{background:var(--v);color:#0d1117}.sat>small{margin-left:auto;font-size:13px;font-weight:700;opacity:.85;text-align:right;line-height:1.35}.sat em{font-style:normal;font-size:13px;font-weight:600;opacity:.75}
 .yap .sat{padding:12px 14px}.kapat+.kapat{margin-top:8px}
 .surum{padding-top:2px;opacity:.5}
@@ -114,3 +114,6 @@ html,body{overflow-x:clip}
 #yan{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 #alt:before{content:"";position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 28px)/5);border-radius:28px;background:rgba(255,255,255,.14);transform:translateX(calc(var(--i,0)*(100% + 4px)));transition:transform .32s cubic-bezier(.22,.7,.25,1)}
 #alt.surukle:before{transition:none}#alt.yok:before{opacity:0}#alt button{position:relative;transition:color .2s,opacity .2s}
+.arti{padding:7px 11px;line-height:0}.arti svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round}
+.ligbas{font-size:25px}.ligbas img{width:44px;height:44px}.sat:disabled{opacity:.6}.grup{font-weight:800;font-size:15px;padding:12px 6px 2px}
+.grup+table td:nth-child(n+3){width:46px}

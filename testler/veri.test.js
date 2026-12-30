@@ -142,9 +142,9 @@ test('uygulama açık kalırken: canlı puan, maç bitince ve ESPN tablosu günc
   o = 3; simdi += 11 * 6e4; await k.yenile([]); is.deepEqual(a().slice(0, 2), [3, 9]);
 });
 test('favori taşıma metni: gidiş dönüş, bozuk metin ve yabancı değerler', () => {
-  is.deepEqual(V.tercihOku('x ' + V.tercihYaz(['432', '465', 'ts77'], ['tur.1', 'eng.1']) + '\n'), { takim: ['432', '465', 'ts77'], lig: ['eng.1', 'tur.1'] });
+  is.deepEqual(V.tercihOku('x ' + V.tercihYaz(['432', '465', 'ts77'], ['tur.1', 'eng.1']) + '\n'), { takim: ['432', '465', 'ts77'], lig: ['eng.1', 'tur.1'], ek: [] });
   is.equal(V.tercihOku('merhaba'), null); is.equal(V.tercihOku(null), null); is.equal(V.tercihOku('MAFutbol favoriler: abc | xyz.9'), null); is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,<b> | '), null);
-  is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,zz | xyz.9'), { takim: ['432'], lig: [] });
+  is.deepEqual(V.tercihOku('MAFutbol favoriler: 432,432,zz | xyz.9'), { takim: ['432'], lig: [], ek: null });
 });
 test('puan tablosunda renk yoksa takımın maçtan gelen rengi korunur', () => { const { k } = kur(() => ({})); k.yazTakim('9', { n: 'A', l: 'x', r: '#112233', r2: '#445566' }); k.yazTakim('9', { n: 'A', l: 'x', r: '#64748b', r2: '#64748b' }); is.deepEqual([k.d.t['9'].r, k.d.t['9'].r2], ['#112233', '#445566']); k.yazTakim('9', { n: 'A', l: 'x', r: '#aa0000', r2: '#bb0000' }); is.equal(k.d.t['9'].r, '#aa0000'); });
 test('Güncelle: her şey yeniden istenir; kaynak bozuksa eldeki maçlar ve tablo durur', async () => {
@@ -154,4 +154,27 @@ test('Güncelle: her şey yeniden istenir; kaynak bozuksa eldeki maçlar ve tabl
   is.deepEqual(await k.guncelle([]), { mac: 1, tablo: 4, hata: 0 }); is.equal(istek.length, 2 * ilk); is.equal(k.d.z['k.432'], 5); is.equal(k.d.z['fifa.world.202606'], 6);
   kip = 'yarim'; n = 0; const r = await k.guncelle([]); is.equal(r.hata, 0); is.equal(r.tablo, 4);
   for (kip of ['bozuk', 'bos']) { const b = await k.guncelle([]); is.equal(b.mac + b.tablo, 0); is.ok(k.d.m['1']); is.equal(k.d.p['eng.1'].length, 1); }
+});
+test('eklenen ligler: sıra, bilinmeyen anahtar, aylar', () => {
+  is.deepEqual(V.ligSec(['ita.1', 'yok.9', 'ger.1', 'ita.1']), ['ita.1', 'ger.1']); is.deepEqual(V.LIGLER.map(l => l.k), ['eng.1', 'uefa.champions', 'esp.1', 'tur.1', 'ita.1', 'ger.1']);
+  const n = new Date(2026, 11, 30); is.equal(V.ligAylari(V.ligBul('ger.1'), n)[0], '202607'); is.equal(V.ligAylari(V.ligBul('eng.1'), n)[0], '202608'); is.deepEqual(V.ligAylari(V.ligBul('uefa.euro'), n), ['202406', '202407']);
+  is.deepEqual(V.tercihOku(V.tercihYaz(['432'], ['ger.1', 'eng.1'], ['ger.1', 'uefa.europa.conf'])), { takim: ['432'], lig: ['eng.1', 'ger.1'], ek: ['ger.1', 'uefa.europa.conf'] });
+  is.deepEqual(V.tercihOku('MAFutbol favoriler: 432 | eng.1,ger.1'), { takim: ['432'], lig: ['eng.1', 'ger.1'], ek: null });   // eski sürümün metni
+  is.deepEqual(V.ligSec(['fifa.world', 'fra.1']), ['fra.1', 'fifa.world']);
+  is.deepEqual(V.ligSec(null), []); is.equal(V.LIGLER.length, 4);
+});
+test('eklenen lig istenir, çıkarılınca yalnız onunkiler silinir', async () => {
+  const istek = [], k = new V.Kaynak({ al: async u => { istek.push(u); return {}; }, simdi: () => Date.UTC(2026, 11, 30) });
+  V.ligSec(['uefa.europa', 'uefa.euro', 'uefa.super_cup']); await k.yenile([]);
+  is.equal(istek.filter(u => u.includes('/uefa.europa/scoreboard')).length, 12); is.equal(istek.filter(u => u.includes('/uefa.euro/scoreboard')).length, 2); is.ok(istek.some(u => u.includes('/uefa.europa/standings'))); is.ok(!istek.some(u => u.includes('/uefa.super_cup/standings')));
+  const t = Date.UTC(2026, 11, 1), eu = Date.UTC(2024, 5, 20);
+  Object.assign(k.d.m, { a: { i: 'a', l: 'uefa.europa', t }, b: { i: 'b', l: 'uefa.europa.conf', t }, c: { i: 'c', l: 'eng.1', t }, e: { i: 'e', l: 'uefa.euro', t: eu } }); k.d.p['uefa.europa'] = [1]; Object.assign(k.d.z, { 'uefa.europa.conf.202612': 5, 't.432': 5 });
+  k.kaydet(); is.ok(k.d.m.e, 'eski turnuva listedeyken silinmez');
+  V.ligSec(['uefa.euro']); k.ligSil('uefa.europa'); is.deepEqual(Object.keys(k.d.m), ['b', 'c', 'e']); is.ok(!('uefa.europa.202612' in k.d.z) && !('p.uefa.europa' in k.d.z) && !('t.432' in k.d.z)); is.equal(k.d.z['uefa.europa.conf.202612'], 5); is.ok(k.d.z['eng.1.202612']);
+  V.ligSec([]); k.kaydet(); is.ok(!k.d.m.e);
+});
+test('eleme turu ve grup maçları ayrılır', () => {
+  const m = (lig, slug) => V.macCoz({ id: '1', date: '2026-12-01T20:00Z', season: { slug }, status: { type: { state: 'pre' } }, competitions: [{ competitors: [{ homeAway: 'home', team: { id: '1', displayName: 'A' } }, { homeAway: 'away', team: { id: '2', displayName: 'B' } }] }] }, lig, () => {}).el;
+  for (const [l, s] of [['uefa.europa', 'knockout-round-playoffs'], ['uefa.champions', 'round-of-16'], ['uefa.euro', 'final'], ['uefa.nations', 'promotionrelegation-playoffs'], ['fifa.world', '3rd-place-match']]) is.equal(m(l, s), 1, l + s);
+  for (const [l, s] of [['uefa.europa', 'league-phase'], ['uefa.nations', 'league-phase'], ['uefa.euro', 'group-stage'], ['ger.1', '2026-27-german-bundesliga'], ['eng.1', '2026-27-english-premier-league']]) is.equal(m(l, s), undefined, l + s);
 });

@@ -11,6 +11,28 @@ const LIGLER = [
   { k: 'tur.1', ad: 'Türkiye Süper Ligi', kisa: 'Süper Lig', a: '#0e7490', b: '#0b2f4a', logo: 'leaguelogos/soccer/500-dark/18.png' }
 ];
 const DK = { k: 'fifa.world', ad: 'Dünya Kupası 2026', kisa: 'Dünya Kup.', a: '#15803d', b: '#052e16', logo: 'leaguelogos/soccer/500-dark/4.png' };
+// Ligler → + ile eklenebilenler: kullanıcının seçtiği üç lig ve UEFA turnuvaları (2026-12-30). Dünya Kupası ekli gelir.
+// g: listedeki bölüm · y: ülke ya da açıklama (aramada da geçer) · aylar: tek seferlik turnuva · tsiz: puan tablosu yok.
+const L5K = 'leaguelogos/soccer/500-dark/';
+const KATALOG = [
+  { k: 'ger.1', g: 'lig', y: 'Almanya', ad: 'Bundesliga', kisa: 'Bundesliga', a: '#b91c1c', b: '#450a0a', logo: L5K + '10.png' },
+  { k: 'ita.1', g: 'lig', y: 'İtalya', ad: 'Serie A', kisa: 'Serie A', a: '#0369a1', b: '#082f49', logo: L5K + '12.png' },
+  { k: 'fra.1', g: 'lig', y: 'Fransa', ad: 'Ligue 1', kisa: 'Ligue 1', a: '#1e3a8a', b: '#0b1220', logo: L5K + '9.png' },
+  { k: 'uefa.europa', g: 'kupa', y: 'Avrupa kupası, UEFA', ad: 'Avrupa Ligi', kisa: 'Avrupa Ligi', a: '#ea580c', b: '#431407', logo: L5K + '2310.png' },
+  { k: 'uefa.europa.conf', g: 'kupa', y: 'Avrupa kupası, UEFA', ad: 'Konferans Ligi', kisa: 'Konferans L.', a: '#15803d', b: '#052e16', logo: L5K + '20296.png' },
+  { k: 'uefa.super_cup', g: 'kupa', y: 'Avrupa kupası, UEFA', ad: 'UEFA Süper Kupa', kisa: 'UEFA Süper K.', a: '#1d4ed8', b: '#0b1a4a', logo: L5K + '1272.png', tsiz: 1 },
+  { ...DK, g: 'milli', y: 'Millî takımlar, FIFA', aylar: ['202606', '202607'] },
+  { k: 'uefa.euro', g: 'milli', y: 'Avrupa Şampiyonası, millî takımlar', ad: 'EURO 2024', kisa: 'EURO 2024', a: '#1e40af', b: '#500724', logo: L5K + '74.png', aylar: ['202406', '202407'] },
+  { k: 'uefa.euroq', g: 'milli', y: 'Avrupa Şampiyonası, millî takımlar', ad: 'EURO 2028 elemeleri', kisa: 'EURO elemesi', a: '#0369a1', b: '#1e1b4b', logo: L5K + '56.png', aylar: ['202703', '202706', '202709', '202710', '202711', '202803'] },
+  { k: 'uefa.nations', g: 'milli', y: 'Millî takımlar, UEFA', ad: 'Uluslar Ligi', kisa: 'Uluslar Ligi', a: '#6d28d9', b: '#0f172a', logo: L5K + '2395.png' }
+];
+// Eklenen ligler LIGLER'in sonuna, eklenme sırasıyla girer (millî turnuvalar en sonda); ilk dördü yerinde kalır. Dizi yerinde değişir: her yer aynı listeyi görür.
+const SABIT = LIGLER.length;
+function ligSec(ek) {
+  const l = [...new Set(Array.isArray(ek) ? ek : [])].map(k => KATALOG.find(x => x.k === k)).filter(Boolean);
+  LIGLER.length = SABIT; LIGLER.push(...l.filter(x => x.g !== 'milli'), ...l.filter(x => x.g === 'milli')); return LIGLER.slice(SABIT).map(x => x.k);
+}
+const ligBul = k => LIGLER.find(x => x.k === k) || KATALOG.find(x => x.k === k) || null;
 // Yalnız favori takım oynuyorsa gösterilen kupalar. Listede olmayan turnuva (hazırlık vb.) alınmaz.
 const KUPA = {
   'eng.fa': 'FA Cup', 'eng.league_cup': 'Lig Kupası', 'eng.charity': 'Community Shield',
@@ -29,7 +51,8 @@ const ILK_FAVORI = ['432', '436', '359', '364', '360', '382', '363', '306', '83'
 const AD = { '1895': 'Beşiktaş', '436': 'Fenerbahçe', '6870': 'Kasımpaşa', '7656': 'Rizespor', '996': 'Gençlerbirliği', '7914': 'Başakşehir',
   '789': 'Göztepe', '20729': 'Eyüpspor', '19267': 'Erzurumspor', '20070': 'Gaziantep FK', '360': 'Man. United', '382': 'Man. City',
   '384': 'Crystal Palace', '367': 'Tottenham', '393': 'N. Forest', '110': 'Inter', '132': 'Bayern Münih', '521': 'Slovan Bratislava',
-  '306': 'Hull City', '887': 'AEK Atina', '160': 'PSG', '2980': 'Bodo/Glimt' };
+  '306': 'Hull City', '887': 'AEK Atina', '160': 'PSG', '2980': 'Bodo/Glimt',
+  '122': 'Köln', '104': 'Roma', '3236': 'Le Havre', '2290': 'Kızılyıldız', '433': 'Sparta Prag' };
 const ULKE = { 'Slovakia': 'Slovakya', 'Azerbaijan': 'Azerbaycan', 'France': 'Fransa', 'Belgium': 'Belçika', 'Italy': 'İtalya',
   'Australia': 'Avustralya', 'United States': 'ABD', 'Romania': 'Romanya', 'Spain': 'İspanya', 'Georgia': 'Gürcistan', 'Bulgaria': 'Bulgaristan',
   'North Macedonia': 'K. Makedonya', 'Mexico': 'Meksika', 'Hungary': 'Macaristan', 'Montenegro': 'Karadağ', 'Wales': 'Galler', 'Germany': 'Almanya',
@@ -40,7 +63,7 @@ const ULKE = { 'Slovakia': 'Slovakya', 'Azerbaijan': 'Azerbaycan', 'France': 'Fr
   'Iran': 'İran', 'Iraq': 'Irak', 'Jordan': 'Ürdün', 'Qatar': 'Katar', 'Uzbekistan': 'Özbekistan', 'New Zealand': 'Yeni Zelanda', 'Canada': 'Kanada',
   'Bosnia-Herzegovina': 'Bosna-Hersek', 'Bosnia and Herzegovina': 'Bosna-Hersek', 'Greece': 'Yunanistan', 'Poland': 'Polonya', 'Denmark': 'Danimarka', 'Finland': 'Finlandiya',
   'Republic of Ireland': 'İrlanda', 'Northern Ireland': 'K. İrlanda', 'Serbia': 'Sırbistan', 'Slovenia': 'Slovenya', 'Ukraine': 'Ukrayna', 'Albania': 'Arnavutluk',
-  'Armenia': 'Ermenistan', 'Lithuania': 'Litvanya', 'Latvia': 'Letonya', 'Estonia': 'Estonya', 'Iceland': 'İzlanda', 'Cyprus': 'Güney Kıbrıs', 'Israel': 'İsrail', 'Curacao': 'Curaçao' };
+  'Armenia': 'Ermenistan', 'Lithuania': 'Litvanya', 'Latvia': 'Letonya', 'Estonia': 'Estonya', 'Iceland': 'İzlanda', 'Cyprus': 'Güney Kıbrıs', 'Israel': 'İsrail', 'Curacao': 'Curaçao', 'Kosovo': 'Kosova', 'Faroe Islands': 'Faroe Adaları', 'Kazakhstan': 'Kazakistan', 'Luxembourg': 'Lüksemburg', 'Liechtenstein': 'Lihtenştayn', 'Gibraltar': 'Cebelitarık' };
 const RENK = { '432': ['#a90432', '#f5a300'], '436': ['#12326e', '#e8c400'], '359': ['#db0007', '#7a0010'], '364': ['#c8102e', '#6d0818'], '360': ['#da020e', '#5c0a0a'],
   '382': ['#5fa8dc', '#1c3a63'], '363': ['#1546a8', '#0a1f52'], '306': ['#f28800', '#7a3d00'], '83': ['#8f1140', '#1b3f94'], '86': ['#c9a44a', '#3a3f8f'], '465': ['#e30a17', '#7f0610'],
   '1895': ['#3a3a3a', '#111111'], '997': ['#7a1433', '#2b8cc4'], '132335': ['#0b8a3c', '#b3131b'], '995': ['#0b8a3c', '#111111'], '6870': ['#12326e', '#64748b'], '7914': ['#ff6600', '#091453'],
@@ -61,6 +84,11 @@ function sezonAylari(simdi) {
   const y = simdi.getMonth() >= 6 ? simdi.getFullYear() : simdi.getFullYear() - 1, r = [];
   for (let i = 0; i < 11; i++) { const a = 7 + i; r.push((y + Math.floor(a / 12)) + iki(a % 12 + 1)); }
   return r;
+}
+// Ligin sorulacak ayları. İlk dört lig ağustosta başlar; eklenenler temmuzdan sorulur.
+function ligAylari(l, simdi) {
+  if (l.aylar) return l.aylar; const sez = sezonAylari(simdi);
+  return LIGLER.indexOf(l) < SABIT ? sez : [sez[0].slice(0, 4) + '07', ...sez];
 }
 // ESPN günleri ABD doğu saatine göre ayırır; Türkiye'de gece yarısını geçen maç bir önceki gündedir.
 function espnGunu(t) {
@@ -117,8 +145,9 @@ function macCoz(e, lig, yaz) {
   if (s === 'in') m.e = st.name === 'STATUS_HALFTIME' ? 'Devre arası' : ((e.status || c.status).displayClock || 'Canlı');
   if (s === 'post') { const p = penalti(ev), q = penalti(dep); if (p !== null && q !== null && (p || q)) m.p = p + '-' + q; else if (/AET|EXTRA/.test(st.name || '')) m.uz = 1; }
   if (c.venue && c.venue.fullName) m.st = c.venue.fullName;
-  // Şampiyonlar Ligi eleme turu: puan durumunu etkilemez.
-  if (lig === 'uefa.champions' && e.season && e.season.slug && e.season.slug !== 'league-phase') m.el = 1;
+  // Eleme turu: puan durumunu etkilemez.
+  const asama = (e.season && e.season.slug) || '';
+  if (/^uefa\.(champions|europa|europa\.conf)$/.test(lig) ? asama && asama !== 'league-phase' : /round-of|final|3rd-place|play-?offs?$|knockout/.test(asama)) m.el = 1;
   if (Array.isArray(c.details)) {
     m.g = c.details.filter(d => (d.scoringPlay || d.redCard) && !d.shootout).map(d => {
       const k = (d.athletesInvolved || [])[0] || {};
@@ -127,17 +156,17 @@ function macCoz(e, lig, yaz) {
   }
   return m;
 }
-function tabloCoz(d, yaz) {
+function tabloCoz(d, yaz, milli) {
   const g = (d.children || []).map(c => ({ ad: c.name, e: ((c.standings && c.standings.entries) || []) })).filter(x => x.e.length);
   return g.map(x => ({ ad: x.ad, r: x.e.map(e => {
     const v = {}; (e.stats || []).forEach(s => { v[s.name] = Number(s.value) || 0; });
-    const [i, t] = takimCoz(e.team); yaz(i, t);
+    const [i, t] = takimCoz(e.team, milli); yaz(i, t);
     return { i, sira: v.rank || 0, o: v.gamesPlayed || 0, g: v.wins || 0, b: v.ties || 0, m: v.losses || 0, a: v.pointDifferential || 0, f: v.pointsFor || 0, p: v.points || 0, z: (e.note && e.note.description) || '' };
   }).sort((p, q) => p.sira - q.sira) }));
 }
-// Eşit puanda sıra. La Liga ve Süper Lig'de takımlar birbirleriyle iki maçı da oynadıysa önce ikili averaj;
+// Eşit puanda sıra. IKILI liglerinde takımlar birbirleriyle iki maçı da oynadıysa önce ikili averaj;
 // oynamadılarsa ve öbür liglerde genel averaj, sonra atılan gol.
-const IKILI = ['esp.1', 'tur.1'];
+const IKILI = ['esp.1', 'tur.1', 'ita.1'];
 function esitSirala(l, lig, oyn) {
   const id = new Set(l.map(e => e.i)), ara = oyn.filter(m => id.has(m.h) && id.has(m.a)), k = {};
   if (IKILI.includes(lig) && ara.length === l.length * (l.length - 1)) {
@@ -222,7 +251,7 @@ class Kaynak {
     this.d.z[f] = this.simdi();
   }
   async tabloAl(lig) {
-    const g = tabloCoz(await this.al(`${TABLO}${lig}/standings`), (i, t) => this.yazTakim(i, t));
+    const g = tabloCoz(await this.al(`${TABLO}${lig}/standings`), (i, t) => this.yazTakim(i, t), lig in MILLI);
     if (g.length) { this.d.p[lig] = g; this.say.tablo++; } this.d.z['p.' + lig] = this.simdi();
   }
   async takimAl(id) {
@@ -235,8 +264,9 @@ class Kaynak {
     }
     this.d.z['t.' + id] = this.simdi();
   }
+  // limit olmazsa yalnız ilk 100 maç gelir: yoğun günde alt ligler eksik kalır.
   async gunAl(gun) {
-    const d = await this.al(`${ESPN}all/scoreboard?dates=${gun}`); let bitti = false;
+    const d = await this.al(`${ESPN}all/scoreboard?dates=${gun}&limit=500`); let bitti = false;
     for (const e of d.events || []) {
       const v = this.d.m[String(e.id)]; if (!v) continue;
       const m = macCoz(e, v.l, (i, t) => this.yazTakim(i, t)); if (!m) continue;
@@ -248,15 +278,17 @@ class Kaynak {
   canliMi() { const n = this.simdi(); return Object.values(this.d.m).some(m => !m.b && (m.s === 'in' || (m.s === 'pre' && m.t <= n + 2 * DAK && m.t > n - 4 * SAAT)) && m.l !== 'tur.cup'); }
 
   gerekenler(fav, zorla) {
-    const n = this.simdi(), z = this.d.z, yas = k => n - (z[k] || 0), ay = espnGunu(n).slice(0, 6), r = [], sez = sezonAylari(new Date(n));
-    const sira = [...sez].sort((p, q) => Math.abs(p - ay) - Math.abs(q - ay));
-    for (const l of LIGLER) if (yas('p.' + l.k) > (zorla ? 0 : 10 * DAK)) r.push([1, () => this.tabloAl(l.k)]);
+    const n = this.simdi(), z = this.d.z, yas = k => n - (z[k] || 0), ay = espnGunu(n).slice(0, 6), r = [], gun = new Date(n), GUN = 24 * SAAT;
     const acik = {}; for (const m of Object.values(this.d.m)) if (m.f && m.s !== 'post' && m.t < n) acik[m.f] = 1;
-    sira.forEach((a, j) => { for (const l of LIGLER) {
-      const f = l.k + '.' + a, y = yas(f), simdiki = a === ay;
-      const sure = !z[f] ? 0 : simdiki ? (zorla ? 0 : 10 * DAK) : a < ay && !acik[f] ? 7 * 24 * SAAT : zorla ? SAAT : 12 * SAAT;
-      if (!z[f] || y > sure) r.push([simdiki ? 0 : 2 + j, () => this.ayAl(l.k, a)]);
-    } });
+    for (const l of LIGLER) {
+      const aylar = ligAylari(l, gun), bitti = aylar[aylar.length - 1] < ay;   // geçmiş turnuva değişmez: seyrek sorulur
+      if (!l.tsiz && yas('p.' + l.k) > (bitti ? 30 * GUN : zorla ? 0 : 10 * DAK)) r.push([1, () => this.tabloAl(l.k)]);
+      [...aylar].sort((p, q) => Math.abs(p - ay) - Math.abs(q - ay)).forEach((a, j) => {
+        const f = l.k + '.' + a, y = yas(f), simdiki = a === ay;
+        const sure = bitti ? 30 * GUN : simdiki ? (zorla ? 0 : 10 * DAK) : a < ay && !acik[f] ? 7 * GUN : zorla ? SAAT : 12 * SAAT;
+        if (!z[f] || y > sure) r.push([simdiki ? 0 : 2 + j, () => this.ayAl(l.k, a)]);
+      });
+    }
     for (const id of fav) if (!id.startsWith('ts') && yas('t.' + id) > (zorla ? 5 * DAK : 2 * SAAT)) r.push([3, () => this.takimAl(id)]);
     return r.sort((p, q) => p[0] - q[0]).map(x => x[1]);
   }
@@ -295,11 +327,18 @@ class Kaynak {
     return { ...this.say, hata: this.hata };
   }
   async canli() { if (this.is || !this.canliMi()) return false; try { await this.gunAl(espnGunu(this.simdi())); this.hata = 0; this.d.son = this.simdi(); } catch (_) { this.hata = 1; } this.kaydet(); this.degisti(); return true; }
+  // Listeden çıkarılan lig: maçları ve tablosu silinir. Favorilerin kupa ve milli maçları takım ucundan yeniden gelsin diye onların damgası da silinir.
+  ligSil(lig) {
+    for (const i in this.d.m) if (this.d.m[i].l === lig) delete this.d.m[i];
+    delete this.d.p[lig]; for (const k in this.d.z) if (k === 'p.' + lig || (k.startsWith(lig + '.') && /^\d{6}$/.test(k.slice(lig.length + 1))) || (k.startsWith('t.') && (lig in KUPA || lig in MILLI))) delete this.d.z[k];
+    this.kaydet();
+  }
   async dunyaKupasi() { const e = DK_AYLAR.filter(a => !this.d.z['fifa.world.' + a]); if (!e.length) return; this.hata = await this.kos(e.map(a => () => this.ayAl('fifa.world', a)), 2); this.kaydet(); this.degisti(); }
   // Eski sezonun maçları ve kullanılmayan kayıtlar birikmesin.
   kaydet() {
     const n = this.simdi(), a = sezonAylari(new Date(n))[0], bas = Date.UTC(+a.slice(0, 4), +a.slice(4) - 2, 1);
-    for (const i in this.d.m) if (this.d.m[i].t < bas && this.d.m[i].l !== 'fifa.world') delete this.d.m[i];
+    const ilk = {}; for (const l of LIGLER) { const y = ligAylari(l, new Date(n))[0]; ilk[l.k] = Math.min(bas, Date.UTC(+y.slice(0, 4), +y.slice(4) - 1, 1) - 24 * SAAT); }
+    for (const i in this.d.m) if (this.d.m[i].t < (ilk[this.d.m[i].l] ?? bas) && this.d.m[i].l !== 'fifa.world') delete this.d.m[i];
     this.sakla(this.d);
   }
 }
@@ -335,13 +374,14 @@ function uyariListesi(maclar, T, zil, fav, favLig, simdi) {
   return r;
 }
 // Favorileri cihazlar arasında panoyla taşımak için kısa metin.
-const tercihYaz = (takim, lig) => `MAFutbol favoriler: ${takim.join(',')} | ${lig.join(',')}`;
+const tercihYaz = (takim, lig, ek = []) => `MAFutbol favoriler: ${takim.join(',')} | ${lig.join(',')} | ${ek.join(',')}`;
 function tercihOku(y) {
-  const m = /MAFutbol favoriler: ([0-9a-z,]*) \| ([a-z0-9.,]*)/.exec(String(y || '').slice(0, 5000)); if (!m) return null;
-  const takim = [...new Set(m[1].split(',').filter(x => /^(ts)?\d{1,9}$/.test(x)))].slice(0, 100), lig = LIGLER.map(l => l.k).filter(k => m[2].split(',').includes(k));
-  return takim.length || lig.length ? { takim, lig } : null;
+  const m = /MAFutbol favoriler: ([0-9a-z,]*) \| ([a-z0-9._,]*)(?: \| ([a-z0-9._,]*))?/.exec(String(y || '').slice(0, 5000)); if (!m) return null;
+  const takim = [...new Set(m[1].split(',').filter(x => /^(ts)?\d{1,9}$/.test(x)))].slice(0, 100), ek = m[3] === undefined ? null : [...new Set(m[3].split(',').filter(k => KATALOG.some(l => l.k === k)))];
+  const var_ = [...LIGLER.slice(0, SABIT).map(l => l.k), ...(ek || LIGLER.slice(SABIT).map(l => l.k))], lig = var_.filter(k => m[2].split(',').includes(k));
+  return takim.length || lig.length ? { takim, lig, ek } : null;
 }
-const ligAdi = k => { const l = LIGLER.find(x => x.k === k); return (l && l.kisa) || KUPA[k] || MILLI[k] || ''; };
-kok.Veri = { LIGLER, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
+const ligAdi = k => { const l = ligBul(k); return (l && l.kisa) || KUPA[k] || MILLI[k] || ''; };
+kok.Veri = { LIGLER, SABIT, KATALOG, ligSec, ligBul, ligAylari, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
 if (typeof module !== 'undefined') module.exports = kok.Veri;
 })(typeof window !== 'undefined' ? window : globalThis);
