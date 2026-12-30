@@ -1,7 +1,7 @@
 // Kadın tenisi ekranları. app.js kurar ve ortak araçları (y) verir; her metin esc() ile yazılır.
 window.TenisEkran = y => {
 'use strict';
-const { SLAM, slamBul, bilgi, TURLAR, turAd, TenisKaynak } = window.TenisVeri, { esc, g, key, S } = y;
+const { SLAM, slamBul, bilgi, TURLAR, turAd, TenisKaynak } = window.TenisVeri, { sarkan } = window.Veri, { esc, g, key, S } = y;
 const N = new TenisKaynak({ al: y.al, oku: () => y.oku('tenis.veri'), sakla: d => y.yaz('tenis.veri', d), degisti: () => { if (S().spor === 'tenis') y.bilgiGeldi(); } });
 let FAV = y.oku('tenis.oyuncular'); if (!Array.isArray(FAV) || !FAV.every(x => typeof x === 'string')) FAV = ['5604'];
 // Favori turnuvalar numarayla durur, her yıl geçerlidir: { '970': '0105' }
@@ -39,11 +39,16 @@ const belli = l => l.filter(m => m.h || m.a), belirsiz = l => { const n = l.filt
 const renk = id => slamBul(id) || { a: '#7c3aed', b: '#1e1b4b' };
 const turKart = (id, l, ek) => { const r = renk(id); return `<div class="kart lig" style="--a:${r.a};--b:${r.b}"><button class="kb" data-tur="${esc(id)}">${favTur(id) ? '★' : '🎾'} ${esc(etk(id))}${duzey(id)}<span>${ek} ›</span></button>${l}</div>`; };
 
-function gunIci(k) {
-  const l = maclar(m => key(new Date(m.t)) === k), f = l.filter(benim), d = l.filter(m => !benim(m)); let h = '';
+function kartlar(l) {
+  const f = l.filter(benim), d = l.filter(m => !benim(m)); let h = '';
   if (f.length) h += `<div class="kart"><div class="kb"><div class="yildiz">★</div>Oyuncularım<span>${f.length} maç</span></div>${f.map(m => mac(m, 1)).join('')}</div>`;
   const e = [...new Set(d.map(m => m.e))].sort((a, b) => favTur(b) - favTur(a) || sirasi(b) - sirasi(a) || etk(a).localeCompare(etk(b), 'tr'));
   for (const id of e) { const x = d.filter(m => m.e === id), o = { in: 0, pre: 1, ert: 2, post: 3 }; h += turKart(id, belli(x).sort((a, b) => o[a.s] - o[b.s] || a.t - b.t).map(m => mac(m)).join('') + belirsiz(x), x.length + ' maç'); }
+  return h;
+}
+function gunIci(k) {
+  const l = maclar(m => key(new Date(m.t)) === k), gc = k === bugun() ? kartlar(maclar(m => sarkan(m, Date.now()))) : '', h = (gc ? '<div class="ara ilk">Dün gece başlayan maçlar</div>' + gc + (l.length ? '<div class="ara">Bugünün maçları</div>' : '') : '') + kartlar(l);
+  if (gc && !l.length && N.gunVar(gunBas(k))) return h + '<div class="durum">Bugün başlayan maç yok.</div>';
   if (h) return h;
   if (!N.gunVar(gunBas(k))) return bekle('Maçlar yükleniyor…');
   return '<div class="bos">Bu gün maç yok.</div>' + (k >= bugun() ? siradaki(3) : '');
@@ -62,7 +67,7 @@ const oyKart = i => { const o = sira().get(i), n = maclar(m => (m.h === i || m.a
 
 const E = {
   tmac() {
-    const k = S().tgun, bas = new Date(k + 'T12:00'), bu = k === bugun(), c = maclar(m => m.s === 'in' && key(new Date(m.t)) === k).length, fv = new Set(maclar(benim).map(m => key(new Date(m.t))));
+    const k = S().tgun, bas = new Date(k + 'T12:00'), bu = k === bugun(), c = maclar(m => m.s === 'in' && (key(new Date(m.t)) === k || (bu && sarkan(m, Date.now())))).length, fv = new Set(maclar(benim).map(m => key(new Date(m.t))));
     let h = `<div class="ust"><h1>${bu ? 'Bugün' : gunAy(bas)}</h1><div class="sag">${c ? `<div class="cam canli">● ${c} canlı</div>` : ''}${bu ? '' : `<button class="cam" data-tngun="${bugun()}">Bugüne dön</button>`}${y.ayarDugme}</div></div><div class="gunler">`;
     for (let i = -10; i <= 14; i++) { const d = new Date(bas); d.setDate(d.getDate() + i); const q = key(d); h += `<button class="gun ${q === k ? 'sec' : ''} ${fv.has(q) ? 'var' : ''}" data-tngun="${q}"><small>${g(d, { weekday: 'short' })}</small><b>${d.getDate()}</b><small>${g(d, { month: 'short' })}</small><i></i></button>`; }
     return h + '</div>' + gunIci(k) + alt();

@@ -178,3 +178,12 @@ test('eleme turu ve grup maçları ayrılır', () => {
   for (const [l, s] of [['uefa.europa', 'knockout-round-playoffs'], ['uefa.champions', 'round-of-16'], ['uefa.euro', 'final'], ['uefa.nations', 'promotionrelegation-playoffs'], ['fifa.world', '3rd-place-match']]) is.equal(m(l, s), 1, l + s);
   for (const [l, s] of [['uefa.europa', 'league-phase'], ['uefa.nations', 'league-phase'], ['uefa.euro', 'group-stage'], ['ger.1', '2026-27-german-bundesliga'], ['eng.1', '2026-27-english-premier-league']]) is.equal(m(l, s), undefined, l + s);
 });
+test('gece yarısını geçen maç: sürerken ve bitince ertesi günün sayfasında da görünür', () => {
+  const t = (g, s, d = 0) => new Date(2026, 11, g, s, d).getTime(), m = (g, s, d, hal, ek) => ({ t: t(g, s, d), s: hal, ...ek }), S = V.sarkan;
+  is.equal(S(m(30, 22, 30, 'in'), t(30, 23, 50)), false);   // gün daha dönmedi
+  is.equal(S(m(30, 22, 30, 'in'), t(31, 0, 5)), true); is.equal(S(m(30, 22, 30, 'post'), t(31, 0, 30)), true); is.equal(S(m(30, 22, 30, 'post'), t(31, 4, 0)), true);
+  is.equal(S(m(30, 22, 30, 'post'), t(31, 4, 31)), false);   // sabah yalnız dünün sayfasında
+  is.equal(S(m(30, 18, 0, 'post'), t(31, 0, 5)), false); is.equal(S(m(31, 0, 0, 'in'), t(31, 0, 30)), false);   // akşam bitmiş; bugün başlamış
+  is.equal(S(m(30, 23, 45, 'pre'), t(31, 0, 5)), true); is.equal(S(m(30, 23, 45, 'pre', { b: 1 }), t(31, 0, 5)), false); is.equal(S(m(30, 22, 30, 'ert'), t(31, 0, 5)), false);
+  is.equal(S(m(28, 22, 0, 'in'), t(31, 0, 5)), false);   // takılı kalmış eski kayıt
+});

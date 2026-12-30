@@ -1,7 +1,7 @@
 // Ekran kodu. Veri veri.js'ten gelir; buradaki her metin esc() ile yazılır.
 (() => {
 'use strict';
-const { LIGLER, SABIT, KATALOG, ligSec, ligBul, MILLI, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, canliTablo, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku } = window.Veri;
+const { LIGLER, SABIT, KATALOG, ligSec, ligBul, MILLI, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, sarkan, canliTablo, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku } = window.Veri;
 const $ = q => document.querySelector(q), esc = x => String(x ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 // Biçimleyici kurmak pahalıdır (sayfa başına 60 kez kurulunca kaydırma takılıyordu): her biçim bir kez kurulur.
 const BICIM = new Map(), g = (d, o) => { const k = JSON.stringify(o); let f = BICIM.get(k); if (!f) BICIM.set(k, f = new Intl.DateTimeFormat('tr-TR', o)); return f.format(d); };
@@ -184,14 +184,20 @@ function mac(m, lig) {
 function gunlu(l, lig = 1) { let q = '', h = ''; for (const m of l) { const k = key(new Date(m.t)); if (k !== q) { q = k; h += `<div class="tar">${gunAd(m.t)}</div>`; } h += mac(m, lig); } return h; }
 const bekle = () => K.yuk || !K.d.son ? (K.hata ? '<div class="bos">Maç bilgisi alınamadı.<br>İnternet bağlantını kontrol et.<br><br><button class="cam" data-yenile="1">Yeniden dene</button></div>' : '<div class="bos">Maçlar yükleniyor…</div>') : '';
 
-function gunIci(k) {
-  const l = GUN[k] || [], f = l.filter(benim), d = l.filter(m => !benim(m)); let h = '';
+function kartlar(l) {
+  const f = l.filter(benim), d = l.filter(m => !benim(m)); let h = '';
   if (f.length) h += `<div class="kart"><div class="kb"><div class="yildiz">★</div>Takımlarım<span>${f.length} maç</span></div>${f.map(m => mac(m, 1)).join('')}</div>`;
   for (const x of LIGLER) { const y = d.filter(m => m.l === x.k); if (y.length) h += `<div class="kart lig" style="--a:${x.a};--b:${x.b}"><button class="kb" ${x.tsiz ? 'data-lig' : 'data-tablo'}="${x.k}">${logo(x)}${esc(x.ad)}<span>${y.length} maç${x.tsiz ? '' : ' · Puan durumu'} ›</span></button>${y.map(m => mac(m)).join('')}</div>`; }
+  return h;
+}
+const geceden = () => M.filter(m => sarkan(m, Date.now()));
+function gunIci(k) {
+  const l = GUN[k] || [], bu = k === bugun(), gc = bu ? kartlar(geceden()) : '', h = (gc ? '<div class="ara ilk">Dün gece başlayan maçlar</div>' + gc + (l.length ? '<div class="ara">Bugünün maçları</div>' : '') : '') + kartlar(l);
+  if (gc && !l.length) return h + '<div class="durum">Bugün başlayan maç yok.</div>';
   if (h) return h;
   if (!M.length) return bekle();
   const n = M.find(m => key(new Date(m.t)) > k && benim(m));
-  return '<div class="bos">Bu gün maç yok.</div>' + (n && k !== bugun() ? `<div class="ara">Takımlarının sıradaki maçı</div>${gunlu([n])}` : '');
+  return '<div class="bos">Bu gün maç yok.</div>' + (n && !bu ? `<div class="ara">Takımlarının sıradaki maçı</div>${gunlu([n])}` : '');
 }
 const ayarDugme = '<button class="cam disli" data-git="ayar" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg></button>';
 const geri = () => '<button class="cam" data-geri="1">‹ Geri</button>';
@@ -211,7 +217,7 @@ const BOLGE = { 'Champions League': ['#3b82f6', 'Şampiyonlar Ligi'], 'Champions
 
 const E = {
   mac() {
-    const c = M.filter(m => m.s === 'in' && key(new Date(m.t)) === s.gun).length, bas = new Date(s.gun + 'T12:00'), bu = s.gun === bugun();
+    const bas = new Date(s.gun + 'T12:00'), bu = s.gun === bugun(), c = M.filter(m => m.s === 'in' && (key(new Date(m.t)) === s.gun || (bu && sarkan(m, Date.now())))).length;
     let h = `<div class="ust"><h1>${bu ? 'Bugün' : g(bas, { day: 'numeric', month: 'long' })}</h1><div class="sag">${c ? `<div class="cam canli">● ${c} canlı</div>` : ''}${bu ? '' : `<button class="cam" data-gun="${bugun()}">Bugüne dön</button>`}${ayarDugme}</div></div><div class="gunler">`;
     for (let i = -10; i <= 14; i++) { const d = new Date(bas); d.setDate(d.getDate() + i); const k = key(d); h += `<button class="gun ${k === s.gun ? 'sec' : ''} ${(GUN[k] || []).some(benim) ? 'var' : ''}" data-gun="${k}"><small>${g(d, { weekday: 'short' })}</small><b>${d.getDate()}</b><small>${g(d, { month: 'short' })}</small><i></i></button>`; }
     h += '</div>' + gunIci(s.gun);
@@ -344,7 +350,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '30 Aralık 15.31';
+const SURUM = '31 Aralık 00.23';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;

@@ -95,6 +95,11 @@ function espnGunu(t) {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
   return p.replace(/-/g, '');
 }
+// Dün başlayıp gece yarısını geçen maç "Bugün"de de görünür: sürerken canlı, bitince başlamasından 6 saat sonrasına kadar.
+function sarkan(m, simdi) {
+  const gece = new Date(simdi).setHours(0, 0, 0, 0), f = simdi - m.t; if (m.t >= gece || m.b) return false;
+  return m.s === 'in' ? f < 12 * SAAT : m.s === 'pre' ? f < 4 * SAAT : m.s === 'post' && m.t >= gece - 3 * SAAT && f < 6 * SAAT;
+}
 const sade = s => String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
 // Güvenlik: arma yalnız bilinen iki resim adresinden gelebilir.
@@ -384,6 +389,6 @@ function tercihOku(y) {
   return takim.length || lig.length ? { takim, lig, ek, ...(oyuncu ? { oyuncu } : {}), ...(tur ? { tur } : {}) } : null;
 }
 const ligAdi = k => { const l = ligBul(k); return (l && l.kisa) || KUPA[k] || MILLI[k] || ''; };
-kok.Veri = { ULKE, LIGLER, SABIT, KATALOG, ligSec, ligBul, ligAylari, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };
+kok.Veri = { ULKE, LIGLER, SABIT, KATALOG, ligSec, ligBul, ligAylari, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku, kupaCoz, sezonAylari, espnGunu, sarkan, sade, armaYolu, ligAdi };
 if (typeof module !== 'undefined') module.exports = kok.Veri;
 })(typeof window !== 'undefined' ? window : globalThis);
