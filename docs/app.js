@@ -338,7 +338,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '30 Aralık 10.55';
+const SURUM = '30 Aralık 11.06';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;

@@ -74,3 +74,9 @@ test('favori turnuva: süren, sıradaki, son yıl; tanınmayan bir kez aranır',
 test('sezonun kalanı: içinde bulunulan ay sorulmaz', async () => {
   const { k, istek } = kur(() => ({ events: [] })); is.equal(k.sezonVar(), false); await k.sezonIste(); is.equal(istek.length, 11); is.ok(istek[0].endsWith('dates=202702')); is.ok(istek[10].endsWith('dates=202712')); is.equal(k.sezonVar(), true); await k.sezonIste(); is.equal(istek.length, 11);
 });
+test('turnuva bilgisi: resmî takvimdeki sayılar, düzey yalnız 2027 ve sonrası', () => {
+  const n = {}; for (const b of T.TB.values()) { n[b.d] = (n[b.d] || 0) + 1; is.ok(b.ad && b.s && b.u, b.ad); if (b.d !== '125') is.ok(b.z, b.ad); }
+  is.deepEqual([n.GS, n.F, n['1000'], n['500'], n['250']], [4, 1, 10, 17, 22]); is.equal(new Set([...T.TB.values()].map(b => b.ad)).size, T.TB.size, 'aynı ad iki kez geçmez');
+  is.deepEqual([T.bilgi('970-2027').duzey, T.bilgi('970-2027').u, T.bilgi('970-2026').duzey, T.bilgi('154-2026').duzey, T.bilgi('382-2027').duzey, T.bilgi('99999-2027')], ['WTA 500', 'Avustralya', '', 'Grand Slam', 'Sezon finali', null]);
+  for (const s of T.SLAM) is.equal(T.bilgi(s.no).ad, s.ad);
+});

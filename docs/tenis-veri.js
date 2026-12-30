@@ -15,6 +15,82 @@ const SLAM = [
   { no: '188', ad: 'Wimbledon', yer: 'Londra', ref: '0705', son: { 2026: '20260711', 2027: '20270710' }, a: '#15803d', b: '#581c87' },
   { no: '189', ad: 'Amerika Açık', yer: 'New York', ref: '0905', son: { 2026: '20260912', 2027: '20270911' }, a: '#1d4ed8', b: '#1e1b4b' }
 ];
+// Kaynak turnuvanın düzeyini vermez: numara|ad|düzey|şehir|ülke|zemin. WTA'nın 2027 takviminden (1 Ekim 2026); her sezon başında gözden geçir.
+const LISTE = `154|Avustralya Açık|GS|Melbourne|Avustralya|s
+172|Roland Garros|GS|Paris|Fransa|t
+188|Wimbledon|GS|Londra|İngiltere|c
+189|Amerika Açık|GS|New York|ABD|s
+382|WTA Finalleri|F|Charlotte|ABD|k
+256|Katar Açık|1000|Doha|Katar|s
+25|Dubai Şampiyonası|1000|Dubai|BAE|s
+411|Indian Wells|1000|Indian Wells|ABD|s
+713|Miami Açık|1000|Miami|ABD|s
+413|Madrid Açık|1000|Madrid|İspanya|t
+414|Roma Açık|1000|Roma|İtalya|t
+421|Kanada Açık|1000|Montreal|Kanada|s
+718|Cincinnati Açık|1000|Cincinnati|ABD|s
+959|Çin Açık|1000|Pekin|Çin|s
+381|Wuhan Açık|1000|Wuhan|Çin|s
+970|Brisbane International|500|Brisbane|Avustralya|s
+611|Adelaide International|500|Adelaide|Avustralya|s
+930|Abu Dabi Açık|500|Abu Dabi|BAE|s
+911|Merida Açık|500|Merida|Meksika|s
+228|Charleston Açık|500|Charleston|ABD|t
+199|Linz Açık|500|Linz|Avusturya|p
+254|Stuttgart Açık|500|Stuttgart|Almanya|p
+237|Strazburg Açık|500|Strazburg|Fransa|t
+997|Queen's Club|500|Londra|İngiltere|c
+635|Berlin Açık|500|Berlin|Almanya|c
+636|Bad Homburg Açık|500|Bad Homburg|Almanya|c
+888|Washington Açık|500|Washington|ABD|s
+341|Monterrey Açık|500|Monterrey|Meksika|s
+887|Guadalajara Açık|500|Guadalajara|Meksika|s
+1009|Singapur Açık|500|Singapur|Singapur|k
+963|Ningbo Açık|500|Ningbo|Çin|s
+264|Pan Pasifik Açık|500|Tokyo|Japonya|s
+925|Auckland Açık|250|Auckland|Yeni Zelanda|s
+245|Hobart International|250|Hobart|Avustralya|s
+1053|Ostrava Açık|250|Ostrava|Çekya|k
+793|Transilvanya Açık|250|Cluj-Napoca|Romanya|k
+908|Austin Açık|250|Austin|ABD|s
+524|Bogota Açık|250|Bogota|Kolombiya|t
+900|Rouen Açık|250|Rouen|Fransa|p
+231|Fas Açık|250|Rabat|Fas|t
+415|Hertogenbosch Açık|250|Hertogenbosch|Hollanda|c
+866|Nottingham Açık|250|Nottingham|İngiltere|c
+444|Eastbourne Açık|250|Eastbourne|İngiltere|c
+1002|Hamburg Açık|250|Hamburg|Almanya|t
+1069|Atina Açık|250|Atina|Yunanistan|s
+401|Prag Açık|250|Prag|Çekya|s
+874|Yaş Açık|250|Yaş (Iasi)|Romanya|t
+1067|Memphis Classic|250|Memphis|ABD|s
+1005|Sao Paulo Açık|250|Sao Paulo|Brezilya|s
+811|Kore Açık|250|Seul|Güney Kore|s
+345|Japonya Açık|250|Osaka|Japonya|s
+232|Guangzhou Açık|250|Guangzhou|Çin|s
+380|Hong Kong Açık|250|Hong Kong|Çin|s
+1089|Filipinler Açık|250|Manila|Filipinler|s
+979|Canberra International|125|Canberra|Avustralya|
+1055|Manila 125|125|Manila|Filipinler|
+503|Mumbai Açık|125|Mumbai|Hindistan|
+1087|Perth 1|125|Perth|Avustralya|
+1088|Perth 2|125|Perth|Avustralya|
+408|Tayland Açık|125|Hua Hin|Tayland|
+1056|Oeiras 1|125|Oeiras|Portekiz|
+1057|Oeiras 2|125|Oeiras|Portekiz|
+1059|Les Sables d'Olonne|125|Les Sables d'Olonne|Fransa|
+1012|Antalya 1|125|Antalya|Türkiye|
+976|Antalya 2|125|Antalya|Türkiye|
+1063|Austin 125|125|Austin|ABD|
+1058|Dubrovnik Açık|125|Dubrovnik|Hırvatistan|`;
+const ZEMIN = { s: 'Sert kort', k: 'Kapalı sert kort', t: 'Toprak kort', p: 'Kapalı toprak kort', c: 'Çim kort' };
+const TB = new Map(LISTE.split('\n').map(x => x.split('|')).map(([no, ad, d, s, u, z]) => [no, { ad, d, s, u, z: ZEMIN[z] || '' }]));
+// Düzey yıldan yıla değişebilir: 2027'den önceki yıllarda yalnız Grand Slam'inki yazılır.
+function bilgi(id) {
+  const [no, y] = String(id).split('-'), b = TB.get(no); if (!b) return null;
+  const v = b.d === 'GS' || !(+y < 2027), ad = b.d === 'GS' ? 'Grand Slam' : b.d === 'F' ? 'Sezon finali' : 'WTA ' + b.d;
+  return { ...b, duzey: v ? ad : '', puan: !v ? 0 : b.d === 'GS' ? 2000 : +b.d || 0, sira: !v ? 0 : b.d === 'GS' ? 2000 : b.d === 'F' ? 1500 : +b.d };
+}
 const slamBul = id => SLAM.find(x => String(id).split('-')[0] === x.no) || null;
 const AD = { '5604': 'Zeynep Sönmez' };
 const ADLAR = { 'Zeynep Sonmez': 'Zeynep Sönmez', 'Ipek Oz': 'İpek Öz', 'Cagla Buyukakcay': 'Çağla Büyükakçay', 'Pemra Ozgen': 'Pemra Özgen', 'Ipek Soylu': 'İpek Soylu' };
@@ -168,6 +244,6 @@ class TenisKaynak {
     this.sakla(this.d);
   }
 }
-kok.TenisVeri = { SLAM, slamBul, TURLAR, turKod, turAd, turnuvaAd, macKur, gunCoz, turCoz, siraCoz, etGunleri, ULKE, TenisKaynak };
+kok.TenisVeri = { SLAM, slamBul, bilgi, TB, TURLAR, turKod, turAd, turnuvaAd, macKur, gunCoz, turCoz, siraCoz, etGunleri, ULKE, TenisKaynak };
 if (typeof module !== 'undefined') module.exports = kok.TenisVeri;
 })(typeof window !== 'undefined' ? window : globalThis);
