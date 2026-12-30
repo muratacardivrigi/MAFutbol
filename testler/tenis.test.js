@@ -1,0 +1,63 @@
+// Çalıştırma: node --test testler/*.test.js   (ağ istemez; örnek yanıtlar elle kuruldu)
+const test = require('node:test'), is = require('node:assert/strict'), T = require('../docs/tenis-veri.js'), V = require('../docs/veri.js');
+const GUN = 864e5, SIMDI = Date.parse('2027-01-20T12:00Z');
+const oy = (id, ad, yer, ek = {}) => ({ id, homeAway: yer, displayName: ad, logo: 'https://a.espncdn.com/i/teamlogos/countries/500/tur.png', ...ek });
+const set = (...l) => l.map(x => Array.isArray(x) ? { value: x[0], tiebreak: x[1] } : { value: x });
+const hal = (state, name = 'STATUS_' + state) => ({ type: { state, name } });
+const gmac = (id, st, tarih, k, ek = {}) => ({ id: '154-2027', competitionId: id, name: 'Australian Open', location: 'Melbourne, Australia', date: tarih, timeValid: true, competitionType: { slug: 'womens-singles' }, notes: [{ type: 'Round 2 - Margaret Court Arena' }], fullStatus: st, competitors: k, ...ek });
+const gun = (...e) => ({ sports: [{ leagues: [{ events: e }] }] });
+const kur = (yanit, simdi = SIMDI, oku) => { const istek = []; let s = simdi; const k = new T.TenisKaynak({ simdi: () => s, oku, al: async u => { istek.push(u); const r = yanit(u); if (r instanceof Error) throw r; return r; } }); return { k, istek, ilerle: n => { s += n; } }; };
+
+test('tur adları', () => {
+  const b = { 'Round 1 - Rod Laver Arena': '1', 'Round 4': '4', 'Round of 16': '4', 'Round of 128': '1', 'Quarterfinal': 'c', 'Semifinal': 'y', 'Final': 'f', 'Qualifying Final': 'e', 'Qualifying 1st Round': 'e', 'Round Robin': 'g', '': '' };
+  for (const k in b) is.equal(T.turKod(k), b[k], k); is.equal(T.turAd('c'), 'Çeyrek final');
+});
+test('turnuva adı: Grand Slam Türkçe, sponsor atılır', () => {
+  is.equal(T.turnuvaAd('154-2027', 'Australian Open'), 'Avustralya Açık'); is.equal(T.turnuvaAd('970-2027', 'Brisbane International presented by ANZ'), 'Brisbane International'); is.equal(T.turnuvaAd('1-2027', 'Transylvania Open powered by Kaufland'), 'Transylvania Open');
+});
+test('günlük uç: set, seri başı, kort, durum; çiftler atlanır', () => {
+  const p = {}, e = {}, l = T.gunCoz(gun(
+    gmac('1', hal('post', 'STATUS_FINAL'), '2027-01-20T08:10Z', [oy('5604', 'Zeynep Sonmez', 'away', { winner: true, tournamentSeed: 10, linescores: set(7, 6) }), oy('9', 'B', 'home', { winner: false, linescores: set(6, 2) })]),
+    gmac('2', hal('in'), '2027-01-20T11:00Z', [oy('7', 'C', 'home', { linescores: set(3) }), oy('8', 'D', 'away', { linescores: set(4) })]),
+    gmac('3', hal('pre'), '2027-01-21T00:00Z', [oy('-3', 'TBD', 'home'), oy('-4', 'TBD', 'away')], { timeValid: false }),
+    gmac('4', hal('post'), '2027-01-20T08:10Z', [], { competitionType: { slug: 'womens-doubles' } })), (i, x) => p[i] = x, (i, x) => e[i] = x);
+  is.equal(l.length, 3); is.deepEqual([l[0].h, l[0].a, l[0].w, l[0].sa, l[0].st, l[0].k, l[0].r], ['9', '5604', 2, 10, [[6, 7], [2, 6]], 'Margaret Court Arena', '2']);
+  is.deepEqual([l[1].s, l[1].st, l[1].w], ['in', [[3, 4]], undefined]); is.deepEqual([l[2].h, l[2].a, l[2].b], ['', '', 1]); is.equal(p['5604'].n, 'Zeynep Sönmez'); is.equal(p['5604'].u, 'tur'); is.equal(e['154-2027'].n, 'Avustralya Açık'); is.equal(e['154-2027'].y, 'Melbourne');
+});
+test('turnuva ucu: tie-break, çekilme, maça çıkmama', () => {
+  const k = (id, st, a, b) => ({ id, date: '2027-01-20T08:10Z', status: st, round: { displayName: 'Final' }, venue: { court: 'X' }, competitors: [{ id: '1', homeAway: 'home', winner: true, curatedRank: { current: 5 }, athlete: { displayName: 'A' }, linescores: a }, { id: '2', homeAway: 'away', winner: false, athlete: { displayName: 'B' }, linescores: b }] });
+  const l = T.turCoz({ id: '154-2027', groupings: [{ grouping: { slug: 'mens-singles' }, competitions: [k('0', hal('post'), [], [])] }, { grouping: { slug: 'womens-singles' }, competitions: [k('1', hal('post', 'STATUS_FINAL'), set([7, 7], 6), set([6, 3], 1)), k('2', hal('post', 'STATUS_RETIRED'), set(2), set(1)), k('3', hal('post', 'STATUS_WALKOVER'), undefined, undefined)] }] }, () => {});
+  is.deepEqual(l.map(m => [m.i, m.st, m.d, m.w, m.sh, m.r]), [['1', [[7, 6, 3], [6, 1]], undefined, 1, 5, 'f'], ['2', [[2, 1]], 'ret', 1, 5, 'f'], ['3', [], 'wo', 1, 5, 'f']]);
+});
+test('sıralama', () => {
+  const r = T.siraCoz({ rankings: [{ ranks: [{ current: 2, previous: 5, points: 100.0, athlete: { id: '2', displayName: 'B', flagAltText: 'Kazakhstan', age: 27, flag: { href: 'https://a.espncdn.com/i/teamlogos/countries/500/kaz.png' } } }, { current: 1, previous: 1, points: 200, athlete: { id: '1', displayName: 'A', flagAltText: 'USA', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/usa.png' } }] }] });
+  is.deepEqual(r[1], { i: '2', n: 'B', u: 'kaz', ul: 'Kazakistan', s: 2, o: 5, p: 100, y: 27 }); is.equal(r[0].ul, 'ABD'); is.equal(r[0].u, 'usa'); is.deepEqual(T.siraCoz({}), []);
+});
+test('canlı: yalnız maç varken ve küçük uçtan sorulur', async () => {
+  const { k, istek, ilerle } = kur(u => gun(gmac('2', hal('in'), '2027-01-20T11:00Z', [oy('7', 'C', 'home', { linescores: set(3) }), oy('8', 'D', 'away', { linescores: set(4) })])));
+  is.equal(await k.canli(), false); is.equal(istek.length, 0); await k.gunAl('20270120'); is.equal(await k.canli(), true); is.equal(istek.length, 2); is.ok(istek.every(u => u.includes('/scoreboard/header?')));
+  ilerle(9 * 36e5); is.equal(await k.canli(), false);
+});
+test('Grand Slam sürerken ana yenileme büyük ucu istemez', async () => {
+  const { k, istek } = kur(u => u.includes('header') ? gun() : u.includes('rankings') ? { rankings: [] } : { events: [] }); k.d.e['154-2027'] = { n: 'Avustralya Açık', bas: SIMDI - 3 * GUN, son: SIMDI + 12 * GUN };
+  await k.yenile(); const g = istek.map(u => (/scoreboard\?dates=(\d+)/.exec(u) || [])[1]).filter(Boolean); is.ok(g.length); is.ok(g.every(x => x < '20270117' || x > '20270201'), g.join());
+  const n = istek.length; await k.yenile(); is.equal(istek.length, n, 'hemen ardından yeniden sorulmaz');
+});
+test('turnuva: başka yılın sayfası kendi gününü sorar, biten turnuva yeniden inmez', async () => {
+  const { k, istek, ilerle } = kur(u => ({ events: [{ id: '154-2026', name: 'Australian Open', major: true, date: '2026-01-11T05:00Z', endDate: '2026-02-02T04:59Z', groupings: [] }] }));
+  await k.turIste('154-2026'); is.ok(istek[0].endsWith('dates=20260126&limit=1')); is.equal(k.d.e['154-2026'].n, 'Avustralya Açık'); ilerle(40 * GUN); await k.turIste('154-2026', true); is.equal(istek.length, 1); await k.turIste('kötü&x=1'); is.equal(istek.length, 1);
+});
+test('bağlantı yoksa eldekiler durur, düzelince hata kalkar', async () => {
+  let bozuk = false; const { k, ilerle } = kur(u => bozuk ? new Error('yok') : u.includes('header') ? gun(gmac('1', hal('pre'), '2027-01-20T15:00Z', [oy('7', 'C', 'home'), oy('8', 'D', 'away')])) : u.includes('rankings') ? { rankings: [{ ranks: [{ current: 1, points: 5, athlete: { id: '7', displayName: 'C' } }] }] } : { events: [] });
+  await k.yenile(); is.equal(k.hata, 0); bozuk = true; ilerle(13 * 36e5); await k.yenile(); is.ok(k.hata); is.equal(k.d.r.length, 1); is.ok(k.d.m['1']); bozuk = false; await k.yenile(1); is.equal(k.hata, 0);
+});
+test('turnuvadan gelen maç günlük yanıtla silinmez, eski günlük maçlar silinir', async () => {
+  const { k } = kur(u => gun(gmac('1', hal('pre'), '2027-01-20T15:00Z', [oy('7', 'C', 'home'), oy('8', 'D', 'away')])));
+  k.d.m['1'] = { i: '1', e: '154-2027', t: SIMDI, f: '154-2027', s: 'pre' }; k.d.m['x'] = { i: 'x', e: '154-2027', t: SIMDI, f: '154-2027', s: 'pre' }; k.d.m['y'] = { i: 'y', e: '9-2027', t: SIMDI, f: 'g.20270120', s: 'pre' }; k.d.m['z'] = { i: 'z', e: '9-2026', t: SIMDI - 40 * GUN, f: 'g.20261211', s: 'post' };
+  await k.gunAl('20270120'); k.kaydet(); is.deepEqual(Object.keys(k.d.m).sort(), ['1', 'x']); is.equal(k.d.m['1'].f, '154-2027');
+});
+test('bozuk kayıt boş başlar', () => { for (const x of [null, 5, {}, { s: 2 }, { s: 1, m: {} }]) is.deepEqual(kur(() => ({}), SIMDI, () => x).k.d.r, []); });
+test('favori taşıma: tenisçiler de gider, eski metin okunur', () => {
+  is.deepEqual(V.tercihOku(V.tercihYaz(['432'], ['eng.1'], [], ['5604', '3126'])), { takim: ['432'], lig: ['eng.1'], ek: [], oyuncu: ['5604', '3126'] });
+  is.equal('oyuncu' in V.tercihOku('MAFutbol favoriler: 432 | eng.1 | ger.1'), false);
+});

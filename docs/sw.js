@@ -1,6 +1,6 @@
 // Sayfa dosyaları: önce ağ (güncelleme hemen gelsin), ağ yoksa saklanan kopya. Armalar: önce saklanan.
 const K = 'futbol-1', A = 'futbol-arma-1';
-const DOSYA = ['./', 'stil.css', 'veri.js', 'app.js', 'manifest.webmanifest', 'simge-180.png'];
+const DOSYA = ['./', 'stil.css', 'veri.js', 'tenis-veri.js', 'tenis.js', 'app.js', 'manifest.webmanifest', 'simge-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(K).then(c => c.addAll(DOSYA))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(x => x !== K && x !== A).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -19,7 +19,9 @@ const benim = m => B.has(m.h) || B.has(m.a);
 const anaLig = l => LIGLER.some(x => x.k === l);
 const bugun = () => key(new Date());
 const ayBasi = d => new Date(d.getFullYear(), d.getMonth(), 1);
-let s = { sekme: 'mac', gun: bugun(), ay: +ayBasi(new Date()), puan: 'eng.1' };
+// spor: üstteki ⚽ / 🎾 düğmesi. Son seçilen spor açılışta gelir.
+const ILK = () => ({ spor: 'futbol', sekme: 'mac', gun: bugun(), tgun: bugun(), ay: +ayBasi(new Date()), puan: 'eng.1' });
+let s = { ...ILK(), ...(oku('mas.spor') === 'tenis' ? { spor: 'tenis', sekme: 'tmac' } : {}) };
 let sonH = '', duzen = false, arama = '', acikMac = null, sonGun = bugun();
 
 // Görünecek maçlar: ana ligler + yalnız favorilerin oynadığı kupa ve milli maçlar.
@@ -77,7 +79,7 @@ function favLigDegis(k) { if (!FAVLIG.delete(k)) FAVLIG.add(k); yaz('futbol.ligl
 // Favorileri başka cihaza taşıma: bir cihazda Kopyala, öbüründe Yapıştır (sunucu yok).
 let tasi = '';
 async function favKopyala() {
-  const y = tercihYaz(FAV, [...FAVLIG], EK); let ok = false;
+  const y = tercihYaz(FAV, [...FAVLIG], EK, TN.fav()); let ok = false;
   try { await navigator.clipboard.writeText(y); ok = true; } catch (_) {
     const k = document.createElement('textarea'); k.value = y; document.body.append(k); k.select(); try { ok = document.execCommand('copy'); } catch (_) {} k.remove();
   }
@@ -86,7 +88,7 @@ async function favKopyala() {
 function favAl(y) {
   const t = tercihOku(y);
   if (!t) tasi = 'Kopyalanmış favori bulunamadı. Önce öbür cihazda Kopyala düğmesine bas.';
-  else { if (t.ek) { const eski = EK; EK = ligSec(t.ek); yaz('futbol.ekligler', EK); eski.filter(k => !EK.includes(k)).forEach(k => K.ligSil(k)); } FAV = t.takim; B = new Set(FAV); FAVLIG = new Set(t.lig); yaz('futbol.takimlar', FAV); yaz('futbol.ligler', t.lig); tasi = `Tamam: ${FAV.length} favori takım${t.ek ? `, ${t.lig.length} favori lig ve listendeki bütün ligler` : ` ve ${t.lig.length} favori lig`} alındı.`; hazirla(); K.yenile(FAV); takvimeYaz(); }
+  else { if (t.ek) { const eski = EK; EK = ligSec(t.ek); yaz('futbol.ekligler', EK); eski.filter(k => !EK.includes(k)).forEach(k => K.ligSil(k)); } FAV = t.takim; B = new Set(FAV); FAVLIG = new Set(t.lig); yaz('futbol.takimlar', FAV); yaz('futbol.ligler', t.lig); if (t.oyuncu) TN.favYaz(t.oyuncu); tasi = `Tamam: ${FAV.length} favori takım${t.oyuncu ? `, ${t.oyuncu.length} tenisçi` : ''}${t.ek ? `, ${t.lig.length} favori lig ve listendeki bütün ligler` : ` ve ${t.lig.length} favori lig`} alındı.`; hazirla(); K.yenile(FAV); takvimeYaz(); }
   ciz(); return !!t;
 }
 async function favYapistir() { let y; try { y = await navigator.clipboard.readText(); } catch (_) { tasi = 'Aşağıdaki kutuya yapıştır.'; return ciz(); } favAl(y); }
@@ -110,14 +112,15 @@ async function kendiniYenile() {
   const t = Date.now(), v = await surumBak(); if (v && Date.now() - t < 5000 && !document.hidden && !acikMac && !acikZil && !(s.sekme in ARAMALI) && !guncelleniyor) surumeGec(v);
 }
 // Ayarlar → Güncelle
-let gnc = '', guncelleniyor = false; const ARAMALI = { ekle: 1, ligekle: 1 };   // yazı yazılan sayfalar: kendiliğinden yenileme bekler
+let gnc = '', guncelleniyor = false; const ARAMALI = { ekle: 1, ligekle: 1, tekle: 1 };   // yazı yazılan sayfalar: kendiliğinden yenileme bekler
 async function hepsiniGuncelle(surumTamam) {
   if (guncelleniyor) return; guncelleniyor = true; gnc = ''; ciz();
   const v = surumTamam ? null : await surumBak(); if (v && surumeGec(v, 1)) return;
-  const r = await K.guncelle(FAV); guncelleniyor = false;
+  const r = await K.guncelle(FAV), th = s.spor === 'tenis' ? await TN.yenile(1) : 0; guncelleniyor = false;
   gnc = !r.mac && !r.tablo ? 'Maç bilgisi alınamadı. İnternetin çalışıyorsa maç kaynağı bozulmuş ya da değişmiş olabilir. Eldeki bilgiler duruyor. Bir saat sonra yeniden dene, düzelmezse Claude\'a “maç kaynağı bozuldu” yaz.'
     : r.hata || !r.mac || !r.tablo ? 'Bir kısmı alınamadı. Eldeki bilgiler duruyor, birazdan yeniden dene.'
     : `Tamam: ${r.mac} maç ve ${r.tablo} puan tablosu yenilendi.` + (v ? ' Uygulamanın yeni sürümü birkaç dakika sonra gelecek.' : '');
+  if (s.spor === 'tenis') gnc += th ? ' Tenis bilgisi alınamadı.' : ' Tenis de yenilendi.';
   ciz(); takvimeYaz();
 }
 // Ekranı aşağı çekince yenileme. Safari sekmesinde hareketi Safari yapar (sayfayı yeniden yükler, kalınan yer pagehide ile korunur);
@@ -130,8 +133,8 @@ async function cekGuncelle(surumTamam) {
   if (cekiyor || guncelleniyor) return cekiyor || cekGizle(); cekiyor = true; cekGoster('Güncelleniyor…', 1, 1);
   const uyu = n => new Promise(r => setTimeout(r, n, 'gec')), v = surumTamam ? null : await Promise.race([surumBak(), uyu(5000)]);
   if (v && v !== 'gec' && !acikMac && !acikZil && !(s.sekme in ARAMALI) && surumeGec(v, 2)) return;
-  const r = await Promise.race([K.yenile(FAV, true).then(() => K.bitsin()), uyu(30e3)]); cekiyor = false;
-  cekGoster(r === 'gec' ? 'Bağlantı yavaş, yenileme sürüyor' : K.hata ? 'Bağlantı yok ya da eksik' : 'Güncellendi ✓', 1); cekZ = setTimeout(cekGizle, r === 'gec' || K.hata ? 3000 : 1500);
+  const tn = s.spor === 'tenis', r = await Promise.race([tn ? TN.yenile(1) : K.yenile(FAV, true).then(() => K.bitsin()), uyu(30e3)]), ht = tn ? r : K.hata; cekiyor = false;
+  cekGoster(r === 'gec' ? 'Bağlantı yavaş, yenileme sürüyor' : ht ? 'Bağlantı yok ya da eksik' : 'Güncellendi ✓', 1); cekZ = setTimeout(cekGizle, r === 'gec' || ht ? 3000 : 1500);
 }
 function cekKur() {
   const ESIK = 95;
@@ -269,8 +272,9 @@ const E = {
     const genel = (t, b, alt) => `<button class="sat" data-zil="${t}:"><span>${b}<br><em>${alt}</em></span><small>${sureler(ZIL[t])}</small></button>`;
     const ligler = LIGLER.filter(x => FAVLIG.has(x.k)).map(x => esc(x.kisa)).join(', '), f = FAV.filter(i => T[i]);
     let h = `<div class="ust">${geri()}<h1 class="kucuk">Ayarlar</h1></div>` + kart('★ Favori takımlar', [`<button class="sat" data-git="ekle"><span>${FAV.length} takım seçili<div class="logolar">${f.map(i => arma(i)).join('')}</div></span><small>Değiştir ›</small></button>`])
+      + kart('🎾 Favori tenisçiler', [`<button class="sat" data-git="tekle"><span>${TN.fav().length} oyuncu seçili<br><em>${esc(TN.adlar())}</em></span><small>Değiştir ›</small></button>`])
       + kart('★ Favori ligler', LIGLER.map(x => `<button class="sat ${FAVLIG.has(x.k) ? 'acik' : ''}" data-favlig="${x.k}">${logo(x, 80, 'slogo')}${esc(x.ad)}<i>${FAVLIG.has(x.k) ? '★' : '+'}</i></button>`));
-    h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar, favori ligler ve eklediğin ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
+    h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar, tenisçiler, favori ligler ve eklediğin ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
     h += `<div class="kart"><div class="kb">Güncelle</div><div class="durum sol">Skorlar${YERLI ? '' : ' ve uygulama'} kendiliğinden yenilenir. Bir şey eksik ya da takılı görünürse buna dokun: ${YERLI ? '' : 'yeni sürüme bakılır, '}bütün maçlar ve puan tabloları baştan alınır.${YERLI ? '' : ' Yalnız skorları tazelemek için herhangi bir sayfanın en üstünde ekranı aşağı çek.'}</div><div class="saatler"><button class="cip" data-guncelle="1" ${guncelleniyor ? 'disabled' : ''}>${guncelleniyor ? 'Güncelleniyor…' : 'Şimdi güncelle'}</button></div>${gnc ? `<div class="durum">${esc(gnc)}</div>` : ''}</div>`;
     if (!TK) return h + kart('🔔 Uyarılar', ['<div class="durum">Uyarılar Mac\'teki MAFutbol\'un Ayarlar sayfasında kurulur, bu cihaza Takvim uygulamasından gelir.</div>']) + altBilgi();
     h += kart('🔔 Genel uyarılar', [genel('fav', 'Favori takımlarımın bütün maçları', FAV.length + ' takım'), genel('favlig', 'Favori liglerimin bütün maçları', ligler || 'Önce yukarıdan favori lig seç'),
@@ -334,7 +338,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '30 Aralık 10.08';
+const SURUM = '30 Aralık 10.41';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -360,25 +364,41 @@ const I = {
   puan: ['Puan', '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>'],
   takim: ['Takımlarım', '<path d="M12 3.5l7.5 2.5v5.5c0 4.5-3.200 7.5-7.5 9-4.3-1.5-7.5-4.5-7.5-9V6z"/><path d="M12 8.3l1.200 2.5 2.700.3-2 1.800.6 2.700-2.5-1.400-2.5 1.400.6-2.700-2-1.800 2.700-.3z"/>']
 };
-const SEKME = { ligIci: 'lig', ligekle: 'lig', takimIci: null, ekle: null, ayar: null };
+// Tenisin menüleri; ekranları tenis.js'te.
+const IT = {
+  tmac: ['Maçlar', '<circle cx="12" cy="12" r="8.500"/><path d="M5.700 6.300c3.600 3.200 3.600 8.200 0 11.400M18.300 6.300c-3.600 3.200-3.600 8.200 0 11.400"/>'],
+  tturnuva: ['Turnuvalar', I.lig[1]],
+  tsira: ['Sıralama', I.puan[1]],
+  toyuncu: ['Oyuncularım', '<circle cx="12" cy="8" r="3.800"/><path d="M4.500 20c.7-4.200 3.600-6.300 7.500-6.300s6.800 2.100 7.500 6.300"/>']
+};
+const MENU = () => s.spor === 'tenis' ? IT : I, sporu = k => k in IT ? 'tenis' : 'futbol';
+const TN = window.TenisEkran({ al, oku, yaz, esc, g, key, sade, git, guncelle, geri, ayarDugme, ciz: () => ciz(), S: () => s, arama: () => arama, bin: n => new Intl.NumberFormat('tr-TR').format(n), surum: () => `<div class="durum surum">Sürüm ${esc(SURUM)}</div>` });
+Object.assign(E, TN.E);
+const sporDugme = () => `<div class="spor">${[['futbol', '⚽ Futbol'], ['tenis', '🎾 Tenis']].map(x => `<button class="${s.spor === x[0] ? 'sec' : ''}" data-spor="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+const sayfa = k => (k in I || k in IT ? sporDugme() : '') + E[k]();
+// Açık sporun bilgisi yenilenir; Mac'te takvim uyarıları için futbol hep yenilenir.
+function yenile(zorla) { if (s.spor !== 'tenis') return K.yenile(FAV, zorla); if (TK) K.yenile(FAV); return TN.yenile(zorla); }
+function sporSec(x) { if (x === s.spor) return; sekme(x === 'tenis' ? 'tmac' : 'mac'); yenile(); }
+const SEKME = { ligIci: 'lig', ligekle: 'lig', takimIci: null, ekle: null, ayar: null, ttur: 'tturnuva', toyun: null, tekle: null };
 // Zemin rengi sayfaya göre; yumuşak değişsin diye yalnız #zemin üzerinde durur.
 function zemin(x) {
   let a = '#0f766e', b = '#1d4ed8'; const st = $('#zemin').style;
+  if (sporu(x.sekme) === 'tenis' || x.spor === 'tenis') { [a, b] = TN.zemin(x); }
   const L = x.sekme === 'puan' ? LIGLER.find(l => l.k === x.puan) : x.sekme === 'ligIci' ? ligBul(x.ligK) : null;
   if (L) { a = L.a; b = L.b; } if (x.sekme === 'takimIci') { a = renk(x.takimK); b = renk2(x.takimK); }
   st.setProperty('--r1', a); st.setProperty('--r2', b);
 }
-// Alt çubuk bir kez kurulur; seçim balonu (--i) kayarak yer değiştirir.
+// Alt çubuk spor değişince kurulur; seçim balonu (--i) kayarak yer değiştirir.
 function cubukSec(k, i) {
-  const c = $('#alt'); if (!c.children.length) c.innerHTML = Object.entries(I).map(([k, v]) => `<button data-sekme="${k}"><svg viewBox="0 0 24 24">${v[1]}</svg>${v[0]}</button>`).join('');
-  const n = Object.keys(I).indexOf(k); c.classList.toggle('yok', n < 0); if (n >= 0) c.style.setProperty('--i', i ?? n);
+  const c = $('#alt'), L = MENU(); if (c.dataset.spor !== s.spor) c.innerHTML = Object.entries(L).map(([k, v]) => `<button data-sekme="${k}"><svg viewBox="0 0 24 24">${v[1]}</svg>${v[0]}</button>`).join('');
+  c.dataset.spor = s.spor; c.style.setProperty('--n', Object.keys(L).length); const n = Object.keys(L).indexOf(k); c.classList.toggle('yok', n < 0); if (n >= 0) c.style.setProperty('--i', i ?? n);
   for (const b of c.children) b.classList.toggle('sec', b.dataset.sekme === k);
 }
-function gunOrtala(kap, y) { const q = kap.querySelector('.gun.sec'); if (q) { const p = q.parentNode; p.scrollLeft = y ?? q.offsetLeft - p.offsetLeft - p.clientWidth / 2 + q.clientWidth / 2; } }
+function gunOrtala(kap, y) { const q = kap.querySelector('.gun.sec'); if (q) { const p = q.parentNode; p.scrollLeft = y ?? q.offsetLeft - p.offsetLeft - p.clientWidth / 2 + q.clientWidth / 2; } const t = kap.querySelector('.turlar .sec'); if (t) t.parentNode.scrollLeft = t.offsetLeft - t.parentNode.offsetLeft - t.parentNode.clientWidth / 2 + t.clientWidth / 2; }
 function ciz(yukari) {
   zemin(s);
   // Arama yazılırken veri gelirse yazı kutusu yeniden kurulmasın (klavye kapanır): yalnız liste tazelenir.
-  const kutu = $('#ara'), y = $('#m .gunler') && !yukari ? $('#m .gunler').scrollLeft : null, h = E[s.sekme]();
+  const kutu = $('#ara'), y = $('#m .gunler') && !yukari ? $('#m .gunler').scrollLeft : null, h = sayfa(s.sekme);
   if (kutu && s.sekme in ARAMALI && kutu.dataset.s === s.sekme) { const d = document.createElement('div'); d.innerHTML = h; $('#liste').innerHTML = d.querySelector('#liste').innerHTML; }
   // Aynı içerik yeniden kurulmaz: 30 saniyelik yenilemede armalar titremesin.
   else if (h !== sonH || yukari) { if (yan && yan.h === h) $('#m').replaceChildren(...yan.ic.childNodes); else $('#m').innerHTML = h; sonH = h; }
@@ -391,10 +411,11 @@ function git(y) { tasi = gnc = ''; history.replaceState({ s, y: scrollY }, ''); 
 // Başka sayfadan lig tablosuna geçiş ('lig' ya da 'lig:takım,takım'): takımların satırı çerçeveli gelir ve ekranın ortasında durur.
 function tabloyaGit(x) { const [l, t] = x.split(':'); git({ sekme: 'ligIci', ligK: l, ligB: 'puan', vurgu: t ? t.split(',') : undefined }); const v = document.querySelectorAll('tr.vur'); if (v.length) v[v.length - 1].scrollIntoView({ block: 'center' }); }
 function guncelle(y, yukari) { s = { ...s, ...y }; history.replaceState({ s, y: scrollY }, ''); ciz(yukari); }
-addEventListener('popstate', e => { acikMac = acikZil = null; if (e.state && e.state.s && E[e.state.s.sekme]) { s = e.state.s; ciz(); scrollTo(0, e.state.y || 0); } });
+addEventListener('popstate', e => { acikMac = acikZil = null; if (e.state && e.state.s && E[e.state.s.sekme]) { s = { ...ILK(), ...e.state.s }; ciz(); scrollTo(0, e.state.y || 0); } });
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
-function sekme(k) { if (s.sekme === k && k === 'mac') return guncelle({ gun: bugun() }, 1); duzen = false; arama = ''; acikMac = null; guncelle({ sekme: k, kok: k, takimK: undefined, ligK: undefined, ...(k === 'mac' ? { gun: bugun() } : {}) }, 1); }
+const gunle = k => k === 'mac' ? { gun: bugun() } : k === 'tmac' ? { tgun: bugun() } : {};
+function sekme(k) { if (s.sekme === k && (k === 'mac' || k === 'tmac')) return guncelle(gunle(k), 1); const sp = sporu(k); if (sp !== s.spor) yaz('mas.spor', sp); duzen = false; arama = ''; acikMac = null; guncelle({ spor: sp, sekme: k, kok: k, takimK: undefined, ligK: undefined, turK: undefined, oyunK: undefined, ...gunle(k) }, 1); }
 // Parmakla sağa sola: ana sayfaların üzerinde komşu menü parmakla birlikte yandan gelir, bırakınca yerine süzülür.
 // Alttaki çubukta parmağın altındaki menü seçilir; çubuğa dokununca sayfa yumuşakça belirir.
 // Ekranın kenarı iOS'un geri hareketine, yana kayan şeritler (günler, lig düğmeleri) kendilerine bırakılır. İç sayfalarda yalnız çubuk çalışır.
@@ -404,7 +425,7 @@ let yan = null, gecis = null;   // yan: gelen sayfanın katmanı · gecis: süre
 function yanSil() { if (yan) yan.d.remove(); yan = null; }
 function yanKur(k) {
   if (yan && yan.k === k) return; yanSil(); if (!k) return;
-  const e = s; let h; try { s = { ...s, sekme: k, kok: k, takimK: undefined, ligK: undefined, ...(k === 'mac' ? { gun: bugun() } : {}) }; h = E[k](); } finally { s = e; }
+  const e = s; let h; try { s = { ...s, sekme: k, kok: k, takimK: undefined, ligK: undefined, ...gunle(k) }; h = sayfa(k); } finally { s = e; }
   const d = document.createElement('div'), ic = document.createElement('main'); d.id = 'yan'; d.setAttribute('aria-hidden', 'true'); ic.innerHTML = h; d.append(ic); $('#alt').before(d); yan = { k, h, d, ic }; gunOrtala(ic);
 }
 function gecisBitir() { if (!gecis) return; const g = gecis; gecis = null; clearTimeout(g.z); if (g.k) sekme(g.k); g.a.forEach(x => x.cancel()); $('#m').style.transform = ''; yanSil(); }
@@ -418,15 +439,15 @@ function suzul(k, dx, yon, hiz) {
   gecis = { k, a, z: setTimeout(gecisBitir, sure + 20) };
 }
 function belir(k) {
-  const L = Object.keys(I), n = L.indexOf(kok()), y = L.indexOf(k) - n; sekme(k);
+  const L = Object.keys(MENU()), n = L.indexOf(kok()), y = L.indexOf(k) - n; sekme(k);
   if (!YERLI && y) $('#m').animate([{ opacity: .1, transform: `translate3d(${y > 0 ? 26 : -26}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: YUMUSAK });
 }
 function kaydirKur() {
-  const SIRA = Object.keys(I), kutu = $('#m'), cubuk = $('#alt'), KENAR = 28;
+  const kutu = $('#m'), cubuk = $('#alt'), KENAR = 28;
   document.addEventListener('touchstart', gecisBitir, { passive: true, capture: true });
   document.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || acikMac || acikZil) return;
-    const h = e.target, x0 = e.touches[0].clientX, y0 = e.touches[0].clientY, cb = cubuk.contains(h), n = SIRA.indexOf(s.sekme); let yon = 0, dx = 0, bas = 0, iz = [];
+    const h = e.target, x0 = e.touches[0].clientX, y0 = e.touches[0].clientY, cb = cubuk.contains(h), SIRA = Object.keys(MENU()), n = SIRA.indexOf(s.sekme); let yon = 0, dx = 0, bas = 0, iz = [];
     if (!cb) { const k = h.closest && h.closest('.gunler,.cipler'); if (n < 0 || duzen || x0 < KENAR || x0 > innerWidth - KENAR || (k && k.scrollWidth > k.clientWidth + 1)) return; }
     const yer = () => { const r = cubuk.getBoundingClientRect(); return Math.max(0, Math.min(SIRA.length - 1, (x0 + dx - r.left) / r.width * SIRA.length - .5)); };
     const komsu = () => SIRA[n + (dx < 0 ? 1 : -1)];
@@ -459,8 +480,10 @@ async function macAc(i) {
 document.addEventListener('click', e => {
   const kapa = () => { if (acikZil) acikZil = null; else acikMac = null; yaprak(); };
   if (e.target.id === 'ortu') return kapa();
-  const x = e.target.closest('button,[data-takim],[data-mac],[data-tablo]'); if (!x) return; const d = x.dataset;
+  const x = e.target.closest('button,[data-takim],[data-mac],[data-tablo],[data-oyuncu]'); if (!x) return; const d = x.dataset;
   if (d.kapat) kapa();
+  else if (d.spor) sporSec(d.spor);
+  else if (TN.tikla(d)) return;
   else if (d.tablo) tabloyaGit(d.tablo);
   else if (d.zil) zilAc(d.zil);
   else if (d.sure) zilSec(+d.sure);
@@ -480,6 +503,7 @@ document.addEventListener('click', e => {
   else if (d.duzen) { duzen = !duzen; ciz(); }
   else if (d.git === 'ekle') { git({ sekme: 'ekle' }); K.dunyaKupasi(); }
   else if (d.git === 'ligekle') git({ sekme: 'ligekle' });
+  else if (d.git === 'tekle') { git({ sekme: 'tekle' }); TN.yenile(); }
   else if (d.git === 'ayar') git({ sekme: 'ayar' });
   else if (d.favlig) favLigDegis(d.favlig);
   else if (d.tasi) d.tasi === 'kopyala' ? favKopyala() : favYapistir();
@@ -497,21 +521,21 @@ addEventListener('resize', () => { if (s.sekme === 'takvim') ciz(); });
 function uyan() {
   if (document.hidden) return;
   // Uygulama gece açık kaldıysa "Bugün" yeni güne geçsin.
-  if (bugun() !== sonGun) { const eski = sonGun; sonGun = bugun(); if (s.gun === eski) s.gun = sonGun; }
-  hazirla(); ciz(); K.yenile(FAV);
+  if (bugun() !== sonGun) { const eski = sonGun; sonGun = bugun(); if (s.gun === eski) s.gun = sonGun; if (s.tgun === eski) s.tgun = sonGun; }
+  hazirla(); ciz(); yenile();
 }
 document.addEventListener('visibilitychange', () => { uyan(); kendiniYenile(); }); addEventListener('online', uyan);
-setInterval(() => { if (!document.hidden) K.canli(); }, 30e3);
+setInterval(() => { if (!document.hidden) { if (s.spor === 'tenis') TN.canli(); if (s.spor !== 'tenis' || TK) K.canli(); } }, 30e3);
 setInterval(() => { if (!document.hidden) uyan(); }, 5 * 60e3);
-window.Futbol = { sekme, ayarlar: () => { if (s.sekme !== 'ayar') git({ sekme: 'ayar' }); }, yenile: () => K.yenile(FAV, true), denetle };   // Mac menüsü buradan çağırır
+window.Futbol = { sekme, ayarlar: () => { if (s.sekme !== 'ayar') git({ sekme: 'ayar' }); }, yenile: () => yenile(true), denetle };   // Mac menüsü buradan çağırır
 if (location.protocol === 'mafutbol:') document.body.classList.add('masaustu');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 let don = null; try { don = JSON.parse(sessionStorage.getItem('futbol.don')); sessionStorage.removeItem('futbol.don'); } catch (_) {}
 // t: sayfayı Safari yeniledi. Yalnız az önceki yenilemede kalınan yere dönülür.
 if (don && don.t && (Date.now() - don.t > 15e3 || (performance.getEntriesByType('navigation')[0] || {}).type !== 'reload')) don = null;
-if (don && don.s && E[don.s.sekme]) s = don.s; else don = null;
+if (don && don.s && E[don.s.sekme]) s = { ...ILK(), ...don.s }; else don = null;
 if (!YERLI) { kaydirKur(); addEventListener('pagehide', () => { if (!gidiyor) donYaz({ gnc: 2, t: Date.now() }); }); if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) cekKur(); }
 history.replaceState({ s, y: 0 }, '');
 hazirla(); ciz(1); if (don) scrollTo(0, don.y || 0);
-if (don && don.gnc === 2) cekGuncelle(1); else if (don && don.gnc) hepsiniGuncelle(1); else K.yenile(FAV);
+if (don && don.gnc === 2) cekGuncelle(1); else if (don && don.gnc) hepsiniGuncelle(1); else yenile();
 })();
