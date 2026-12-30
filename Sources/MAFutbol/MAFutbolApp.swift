@@ -38,9 +38,19 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate {
         gorunum.allowsBackForwardNavigationGestures = true
         gorunum.underPageBackgroundColor = NSColor(red: 0.05, green: 0.07, blue: 0.09, alpha: 1)
         ac()
-        DistributedNotificationCenter.default().addObserver(forName: ArkaPlan.haber, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.calistir("Futbol.denetle(); 1") } }
+        DistributedNotificationCenter.default().addObserver(forName: ArkaPlan.haber, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.denetle() } }
     }
     private func ac() { gorunum.load(URLRequest(url: URL(string: "\(SayfaDosyalari.sema)://uygulama/index.html")!)) }
+    /// Günlük iş uygulamayı açık bulunca denetimi burası yapar; sonuç aynı kayda yazılır.
+    private func denetle() {
+        Task {
+            let r = try? await gorunum.callAsyncJavaScript("return JSON.stringify(await Futbol.denetle())", contentWorld: .page) as? String
+            let k = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/MAFutbol.log")
+            guard let d = try? FileHandle(forWritingTo: k) else { return }
+            defer { try? d.close() }
+            _ = try? d.seekToEnd(); try? d.write(contentsOf: Data("\(Date().formatted(.iso8601)) açık uygulama: \(r ?? "yanıt yok")\n".utf8))
+        }
+    }
     func calistir(_ js: String) { gorunum.evaluateJavaScript(js, completionHandler: nil) }
 
     // Sayfa kendi adresinden başka yere gidemez.

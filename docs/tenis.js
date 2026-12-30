@@ -19,7 +19,7 @@ const maclar = f => Object.values(N.d.m).filter(f).sort((a, b) => a.t - b.t || (
 const bayrak = (u, c = '') => /^[a-z]{2,4}$/.test(u || '') ? `<img class="byr ${c}" alt="" src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/countries/500/${u}.png&w=80&h=80">` : `<span class="byr ${c}"></span>`;
 // Oyuncu fotoğrafı: kaynağınki, yoksa foto/ klasöründeki serbest lisanslı olan (tenis-foto.js), o da yoksa bayrak.
 const TF = window.TenisFoto || {};
-const foto = i => { const o = sira().get(i), u = (N.d.p[i] || {}).u, k = /^\d+$/.test(i) && (o && o.f ? `https://a.espncdn.com/combiner/i?img=/i/headshots/tennis/players/full/${i}.png&w=350&h=254` : TF[i] ? `foto/${i}.jpg` : ''); return k ? `<span class="fo"><img class="yuz" alt="" src="${k}">${bayrak(u)}</span>` : bayrak(u, 'buyuk'); };
+const foto = i => { const o = sira().get(i), u = (N.d.p[i] || {}).u, k = /^\d+$/.test(i) && (o && o.f ? `https://a.espncdn.com/combiner/i?img=/i/headshots/tennis/players/full/${i}.png&w=350&h=254` : TF[i] ? `foto/${i}.jpg?${TF[i][4]}` : ''); return k ? `<span class="fo"><img class="yuz" alt="" src="${k}">${bayrak(u)}</span>` : bayrak(u, 'buyuk'); };
 const ad = i => i ? esc((N.d.p[i] || {}).n || '?') : 'Belli değil';
 const etk = id => (bilgi(id) || N.d.e[id] || {}).ad || (N.d.e[id] || {}).n || 'Turnuva', yer = id => { const b = bilgi(id), e = N.d.e[id] || {}; return b ? `${b.s === b.u ? '' : b.s + ', '}${b.u}` : e.y || ''; }, sirasi = id => (bilgi(id) || {}).sira || 0;
 const duzey = id => { const b = bilgi(id); return b && b.duzey ? `<em class="duz d${b.sira}">${b.duzey}</em>` : ''; };

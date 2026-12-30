@@ -16,10 +16,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <title>Futbol</title>
 <link rel="stylesheet" href="stil.css">
+<style>/* Sayfa açılınca app.js bunun yerine geçer; dosyalar inmezse 8 saniye sonra görünür. */
+html{background:#0d1117}.acilis{color:#fff;font:600 17px/1.5 system-ui,sans-serif;text-align:center;padding:30vh 20px 0;opacity:0;animation:acilis .3s 8s forwards}.acilis a{display:inline-block;margin-top:18px;padding:13px 26px;border-radius:16px;background:#5eead4;color:#0d1117;font-weight:800;text-decoration:none}@keyframes acilis{to{opacity:1}}</style>
 </head>
 <body>
 <div id="zemin"></div>
-<main id="m"></main>
+<main id="m"><div class="acilis">Uygulama henüz açılamadı.<br>İnternet yavaş ya da kopuk olabilir.<br><a href="./">Yeniden dene</a></div></main>
 <nav id="alt"></nav>
 <div id="ortu" hidden></div>
 <script src="veri.js"></script>

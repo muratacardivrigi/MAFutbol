@@ -83,5 +83,5 @@ test('turnuva bilgisi: resmî takvimdeki sayılar, düzey yalnız 2027 ve sonras
 test('fotoğraf kaynakları: her fotoğrafın çekeni ve lisansı yazılı, her kaydın dosyası var', () => {
   const fs = require('node:fs'), yol = require('node:path').join(__dirname, '../docs/'); globalThis.window = {}; require('../docs/tenis-foto.js'); const F = globalThis.window.TenisFoto; delete globalThis.window;
   is.deepEqual(fs.readdirSync(yol + 'foto').filter(x => !x.startsWith('.')).sort(), Object.keys(F).map(i => i + '.jpg').sort());
-  for (const i in F) { is.ok(/^\d+$/.test(i)); is.equal(F[i].length, 4); is.ok(F[i].every(x => typeof x === 'string' && x), i); is.ok(/^(CC |CC0|Kamu)/.test(F[i][2]), F[i][2]); }
+  for (const i in F) { is.ok(/^\d+$/.test(i)); is.equal(F[i].length, 5); is.equal(F[i][4], require('node:crypto').createHash('sha256').update(fs.readFileSync(yol + `foto/${i}.jpg`)).digest('hex').slice(0, 6), i + ': fotoğraf değişmiş, özeti yenile'); is.ok(F[i].every(x => typeof x === 'string' && x), i); is.ok(/^(CC |CC0|Kamu)/.test(F[i][2]), F[i][2]); }
 });
