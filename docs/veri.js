@@ -374,13 +374,14 @@ function uyariListesi(maclar, T, zil, fav, favLig, simdi) {
   return r;
 }
 // Favorileri cihazlar arasında panoyla taşımak için kısa metin.
-const tercihYaz = (takim, lig, ek = [], oyuncu = []) => `MAFutbol favoriler: ${takim.join(',')} | ${lig.join(',')} | ${ek.join(',')}${oyuncu.length ? ' | ' + oyuncu.join(',') : ''}`;
+const tercihYaz = (takim, lig, ek = [], oyuncu, tur) => `MAFutbol favoriler: ${takim.join(',')} | ${lig.join(',')} | ${ek.join(',')}${oyuncu ? ' | ' + oyuncu.join(',') : ''}${oyuncu && tur ? ' | ' + Object.entries(tur).map(x => x.join('.')).join(',') : ''}`;
 function tercihOku(y) {
-  const m = /MAFutbol favoriler: ([0-9a-z,]*) \| ([a-z0-9._,]*)(?: \| ([a-z0-9._,]*)(?: \| ([0-9,]+))?)?/.exec(String(y || '').slice(0, 5000)); if (!m) return null;
+  const m = /MAFutbol favoriler: ([0-9a-z,]*) \| ([a-z0-9._,]*)(?: \| ([a-z0-9._,]*)(?: \| ([0-9,]*)(?: \| ([0-9.,]*))?)?)?/.exec(String(y || '').slice(0, 5000)); if (!m) return null;
   const takim = [...new Set(m[1].split(',').filter(x => /^(ts)?\d{1,9}$/.test(x)))].slice(0, 100), ek = m[3] === undefined ? null : [...new Set(m[3].split(',').filter(k => KATALOG.some(l => l.k === k)))];
   const var_ = [...LIGLER.slice(0, SABIT).map(l => l.k), ...(ek || LIGLER.slice(SABIT).map(l => l.k))], lig = var_.filter(k => m[2].split(',').includes(k));
-  const oyuncu = m[4] && [...new Set(m[4].split(',').filter(x => /^\d{1,9}$/.test(x)))].slice(0, 100);
-  return takim.length || lig.length ? { takim, lig, ek, ...(oyuncu ? { oyuncu } : {}) } : null;
+  const tur = m[5] === undefined ? undefined : Object.fromEntries(m[5].split(',').filter(x => /^\d{1,6}\.\d{4}$/.test(x)).slice(0, 60).map(x => x.split('.')));
+  const oyuncu = m[4] === undefined ? undefined : [...new Set(m[4].split(',').filter(x => /^\d{1,9}$/.test(x)))].slice(0, 100);
+  return takim.length || lig.length ? { takim, lig, ek, ...(oyuncu ? { oyuncu } : {}), ...(tur ? { tur } : {}) } : null;
 }
 const ligAdi = k => { const l = ligBul(k); return (l && l.kisa) || KUPA[k] || MILLI[k] || ''; };
 kok.Veri = { ULKE, LIGLER, SABIT, KATALOG, ligSec, ligBul, ligAylari, DK, KUPA, MILLI, TURKIYE, ILK_FAVORI, Kaynak, macCoz, tabloCoz, canliTablo, esitSirala, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku, kupaCoz, sezonAylari, espnGunu, sade, armaYolu, ligAdi };

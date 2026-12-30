@@ -77,7 +77,7 @@ class TenisKaynak {
   constructor({ al, oku, sakla, degisti, simdi }) {
     this.al = al; this.sakla = sakla || (() => {}); this.degisti = degisti || (() => {}); this.simdi = simdi || (() => Date.now());
     let d = null; try { d = oku && oku(); } catch (_) {}
-    this.d = d && d.s === 1 && d.m && d.p && d.e && d.z && Array.isArray(d.r) ? d : bos(); this.hata = 0; this.suren = new Map();
+    this.d = d && d.s === 1 && d.m && d.p && d.e && d.z && Array.isArray(d.r) ? d : bos(); this.hata = 0; this.suren = new Map(); this.fav = {};   // fav: favori turnuvalar { numara: 'aygün' }
   }
   oyuncu(id, x) { const e = this.d.p[id]; this.d.p[id] = { n: x.n, u: x.u || (e && e.u) || '' }; }
   etkinlik(id, x) { this.d.e[id] = { ...this.d.e[id], ...x }; }
@@ -112,6 +112,17 @@ class TenisKaynak {
       this.d.z['h.' + gun] = this.simdi();
     });
   }
+  // Turnuvanın numarası her yıl aynıdır (970-2026, 970-2027). Gösterilecek yıl: süren, yoksa sıradaki, yoksa sonuncusu.
+  baski(no) {
+    const n = this.simdi(), l = Object.entries(this.d.e).filter(([i]) => i.split('-')[0] === no).map(([i, e]) => [i, e.bas || Date.UTC(+i.split('-')[1], 0), e.son || 0]).sort((a, b) => a[1] - b[1]);
+    const x = l.find(x => x[2] > n) || l[l.length - 1]; return x ? x[0] : '';
+  }
+  // Turnuvanın içine düşen ay ve gün: öbür yıllarda da bu günün çevresinde aranır.
+  ayGun(id) { const e = this.d.e[id] || {}, m = Object.values(this.d.m).find(x => x.e === id), t = e.bas ? e.bas + 2 * GUNMS : m ? m.t : 0; return t ? new Date(t).toISOString().slice(5, 10).replace('-', '') : ''; }
+  // Sezonun kalanı, ay ay (başlamamış turnuvalar: toplam yaklaşık 40 KB).
+  sezonAylari() { const b = new Date(this.simdi()); return Array.from({ length: 11 }, (_, i) => new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth() + 1 + i, 1)).toISOString().slice(0, 7).replace('-', '')); }
+  sezonVar() { return this.sezonAylari().slice(0, 10).every(a => this.d.z['h.' + a]); }
+  sezonIste() { return this.tek('sezon', async () => this.bitir(await this.kos(this.sezonAylari().filter(a => this.yas('h.' + a) > 7 * GUNMS).map(a => () => this.haftaAl(a))))); }
   slamGunu(s, yil) { return yil + s.ref; }
   gunBayat(g, zorla) {
     const n = this.simdi(), k = 'g.' + g, z = this.d.z[k], bu = V.espnGunu(n); if (!z) return true;
@@ -128,6 +139,10 @@ class TenisKaynak {
       for (const x of SLAM) {
         for (const y of [yil, yil + 1]) { const id = x.no + '-' + y, r = Date.UTC(y, +x.ref.slice(0, 2) - 1, +x.ref.slice(2)); if (r <= n + 20 * GUNMS) continue; if (this.yas('h.' + y + x.ref) > 7 * GUNMS && !(this.d.e[id] && this.d.e[id].bas < n)) is.push(() => this.haftaAl(y + x.ref)); break; }
         for (const y in x.son) if (y >= yil - 1 && !this.d.z['g.' + x.son[y]] && !this.d.z['t.' + x.no + '-' + y] && x.son[y] < V.espnGunu(n)) is.push(() => this.gunAl(x.son[y]));
+      }
+      for (const no in this.fav) if (!slamBul(no)) for (const y of [yil, yil + 1]) {
+        const g = this.fav[no], r = Date.UTC(y, +g.slice(0, 2) - 1, +g.slice(2)); if (r <= n + 20 * GUNMS) continue;
+        if (this.yas('h.' + y + g) > 7 * GUNMS && !this.d.e[no + '-' + y]) is.push(() => this.haftaAl(y + g)); break;
       }
       const slam = Object.entries(this.d.e).filter(([i, e]) => slamBul(i) && e.bas < n && e.son > n);
       for (const g of [5, 12, 19, 26]) { const t = n + g * GUNMS, k = V.espnGunu(t - (new Date(t).getUTCDay() + 5) % 7 * GUNMS); if (this.yas('h.' + k) > GUNMS && !slam.some(([, e]) => t - 7 * GUNMS < e.son)) is.push(() => this.haftaAl(k)); }

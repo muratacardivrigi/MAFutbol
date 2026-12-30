@@ -79,7 +79,7 @@ function favLigDegis(k) { if (!FAVLIG.delete(k)) FAVLIG.add(k); yaz('futbol.ligl
 // Favorileri başka cihaza taşıma: bir cihazda Kopyala, öbüründe Yapıştır (sunucu yok).
 let tasi = '';
 async function favKopyala() {
-  const y = tercihYaz(FAV, [...FAVLIG], EK, TN.fav()); let ok = false;
+  const y = tercihYaz(FAV, [...FAVLIG], EK, TN.fav(), TN.tur()); let ok = false;
   try { await navigator.clipboard.writeText(y); ok = true; } catch (_) {
     const k = document.createElement('textarea'); k.value = y; document.body.append(k); k.select(); try { ok = document.execCommand('copy'); } catch (_) {} k.remove();
   }
@@ -88,7 +88,7 @@ async function favKopyala() {
 function favAl(y) {
   const t = tercihOku(y);
   if (!t) tasi = 'Kopyalanmış favori bulunamadı. Önce öbür cihazda Kopyala düğmesine bas.';
-  else { if (t.ek) { const eski = EK; EK = ligSec(t.ek); yaz('futbol.ekligler', EK); eski.filter(k => !EK.includes(k)).forEach(k => K.ligSil(k)); } FAV = t.takim; B = new Set(FAV); FAVLIG = new Set(t.lig); yaz('futbol.takimlar', FAV); yaz('futbol.ligler', t.lig); if (t.oyuncu) TN.favYaz(t.oyuncu); tasi = `Tamam: ${FAV.length} favori takım${t.oyuncu ? `, ${t.oyuncu.length} tenisçi` : ''}${t.ek ? `, ${t.lig.length} favori lig ve listendeki bütün ligler` : ` ve ${t.lig.length} favori lig`} alındı.`; hazirla(); K.yenile(FAV); takvimeYaz(); }
+  else { if (t.ek) { const eski = EK; EK = ligSec(t.ek); yaz('futbol.ekligler', EK); eski.filter(k => !EK.includes(k)).forEach(k => K.ligSil(k)); } FAV = t.takim; B = new Set(FAV); FAVLIG = new Set(t.lig); yaz('futbol.takimlar', FAV); yaz('futbol.ligler', t.lig); if (t.oyuncu) TN.favYaz(t.oyuncu); if (t.tur) TN.turYaz(t.tur); if (t.tur || t.oyuncu) TN.yenile(); tasi = `Tamam: ${FAV.length} favori takım${t.oyuncu ? `, ${t.oyuncu.length} tenisçi` : ''}${t.tur ? `, ${Object.keys(t.tur).length} tenis turnuvası` : ''}${t.ek ? `, ${t.lig.length} favori lig ve listendeki bütün ligler` : ` ve ${t.lig.length} favori lig`} alındı.`; hazirla(); K.yenile(FAV); takvimeYaz(); }
   ciz(); return !!t;
 }
 async function favYapistir() { let y; try { y = await navigator.clipboard.readText(); } catch (_) { tasi = 'Aşağıdaki kutuya yapıştır.'; return ciz(); } favAl(y); }
@@ -274,7 +274,7 @@ const E = {
     let h = `<div class="ust">${geri()}<h1 class="kucuk">Ayarlar</h1></div>` + kart('★ Favori takımlar', [`<button class="sat" data-git="ekle"><span>${FAV.length} takım seçili<div class="logolar">${f.map(i => arma(i)).join('')}</div></span><small>Değiştir ›</small></button>`])
       + kart('🎾 Favori tenisçiler', [`<button class="sat" data-git="tekle"><span>${TN.fav().length} oyuncu seçili<br><em>${esc(TN.adlar())}</em></span><small>Değiştir ›</small></button>`])
       + kart('★ Favori ligler', LIGLER.map(x => `<button class="sat ${FAVLIG.has(x.k) ? 'acik' : ''}" data-favlig="${x.k}">${logo(x, 80, 'slogo')}${esc(x.ad)}<i>${FAVLIG.has(x.k) ? '★' : '+'}</i></button>`));
-    h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar, tenisçiler, favori ligler ve eklediğin ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
+    h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar, tenisçiler, tenis turnuvaları, favori ligler ve eklediğin ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
     h += `<div class="kart"><div class="kb">Güncelle</div><div class="durum sol">Skorlar${YERLI ? '' : ' ve uygulama'} kendiliğinden yenilenir. Bir şey eksik ya da takılı görünürse buna dokun: ${YERLI ? '' : 'yeni sürüme bakılır, '}bütün maçlar ve puan tabloları baştan alınır.${YERLI ? '' : ' Yalnız skorları tazelemek için herhangi bir sayfanın en üstünde ekranı aşağı çek.'}</div><div class="saatler"><button class="cip" data-guncelle="1" ${guncelleniyor ? 'disabled' : ''}>${guncelleniyor ? 'Güncelleniyor…' : 'Şimdi güncelle'}</button></div>${gnc ? `<div class="durum">${esc(gnc)}</div>` : ''}</div>`;
     if (!TK) return h + kart('🔔 Uyarılar', ['<div class="durum">Uyarılar Mac\'teki MAFutbol\'un Ayarlar sayfasında kurulur, bu cihaza Takvim uygulamasından gelir.</div>']) + altBilgi();
     h += kart('🔔 Genel uyarılar', [genel('fav', 'Favori takımlarımın bütün maçları', FAV.length + ' takım'), genel('favlig', 'Favori liglerimin bütün maçları', ligler || 'Önce yukarıdan favori lig seç'),
@@ -338,7 +338,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '30 Aralık 10.41';
+const SURUM = '30 Aralık 10.55';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;

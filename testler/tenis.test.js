@@ -61,3 +61,16 @@ test('favori taşıma: tenisçiler de gider, eski metin okunur', () => {
   is.deepEqual(V.tercihOku(V.tercihYaz(['432'], ['eng.1'], [], ['5604', '3126'])), { takim: ['432'], lig: ['eng.1'], ek: [], oyuncu: ['5604', '3126'] });
   is.equal('oyuncu' in V.tercihOku('MAFutbol favoriler: 432 | eng.1 | ger.1'), false);
 });
+test('favori taşıma: turnuvalar', () => {
+  const o = V.tercihOku(V.tercihYaz(['432'], ['eng.1'], [], ['5604'], { 970: '0105', 154: '0126' })); is.deepEqual([o.oyuncu, o.tur], [['5604'], { 970: '0105', 154: '0126' }]);
+  const b = V.tercihOku(V.tercihYaz(['432'], [], [], [], {})); is.deepEqual([b.oyuncu, b.tur], [[], {}], 'boş liste de taşınır'); is.deepEqual(V.tercihOku('MAFutbol favoriler: 432 |  |  | 5604 | 970.0105,x.1,9.99').tur, { 970: '0105' });
+});
+test('favori turnuva: süren, sıradaki, son yıl; tanınmayan bir kez aranır', async () => {
+  const { k, istek, ilerle } = kur(u => u.includes('dates=20270325') ? { events: [{ id: '713-2027', name: 'Miami Open presented by Itau', venue: { displayName: 'Miami, USA' }, date: '2027-03-14T05:00Z', endDate: '2027-03-29T04:00Z' }] } : u.includes('header') ? gun() : u.includes('rankings') ? { rankings: [] } : { events: [] });
+  k.fav = { 713: '0325' }; is.equal(k.baski('713'), ''); await k.yenile(); is.equal(k.baski('713'), '713-2027'); is.equal(k.d.e['713-2027'].n, 'Miami Open'); is.equal(k.ayGun('713-2027'), '0316');
+  const n = istek.filter(u => u.endsWith('20270325')).length; ilerle(8 * GUN); await k.yenile(); is.equal(istek.filter(u => u.endsWith('20270325')).length, n);
+  k.d.e['713-2026'] = { n: 'M', bas: SIMDI - 300 * GUN, son: SIMDI - 290 * GUN }; is.equal(k.baski('713'), '713-2027'); k.d.e['713-2028'] = { n: 'M', bas: SIMDI + 400 * GUN, son: SIMDI + 410 * GUN }; is.equal(k.baski('713'), '713-2027'); ilerle(100 * GUN); is.equal(k.baski('713'), '713-2028');
+});
+test('sezonun kalanı: içinde bulunulan ay sorulmaz', async () => {
+  const { k, istek } = kur(() => ({ events: [] })); is.equal(k.sezonVar(), false); await k.sezonIste(); is.equal(istek.length, 11); is.ok(istek[0].endsWith('dates=202702')); is.ok(istek[10].endsWith('dates=202712')); is.equal(k.sezonVar(), true); await k.sezonIste(); is.equal(istek.length, 11);
+});

@@ -4,6 +4,10 @@ window.TenisEkran = y => {
 const { SLAM, slamBul, TURLAR, turAd, TenisKaynak } = window.TenisVeri, { esc, g, key, S } = y;
 const N = new TenisKaynak({ al: y.al, oku: () => y.oku('tenis.veri'), sakla: d => y.yaz('tenis.veri', d), degisti: () => { if (S().spor === 'tenis') y.ciz(); } });
 let FAV = y.oku('tenis.oyuncular'); if (!Array.isArray(FAV) || !FAV.every(x => typeof x === 'string')) FAV = ['5604'];
+// Favori turnuvalar numarayla durur, her yıl geçerlidir: { '970': '0105' }
+const turTemiz = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([k, v]) => /^\d{1,6}$/.test(k) && /^(0[1-9]|1[0-2])([0-2]\d|3[01])$/.test(v)).slice(0, 60));
+N.fav = turTemiz(y.oku('tenis.turnuvalar'));
+const tno = id => String(id).split('-')[0], favTur = id => tno(id) in N.fav;
 let SIRALI = null, siraKay = null;
 const sira = () => { if (siraKay !== N.d.r) { siraKay = N.d.r; SIRALI = new Map(N.d.r.map(x => [x.i, x])); } return SIRALI; };
 const bugun = () => key(new Date()), gunBas = k => new Date(k + 'T00:00').getTime();
@@ -26,12 +30,12 @@ const gunlu = (l, yer) => { let q = '', h = ''; for (const m of l) { const k = k
 // Rakipleri belli olmayan maçlar tek satırda toplanır.
 const belli = l => l.filter(m => m.h || m.a), belirsiz = l => { const n = l.filter(m => !m.h && !m.a).length; return n ? `<div class="durum">${n} maçın oyuncuları henüz belli değil.</div>` : ''; };
 const renk = id => slamBul(id) || { a: '#7c3aed', b: '#1e1b4b' };
-const turKart = (id, l, ek) => { const r = renk(id); return `<div class="kart lig" style="--a:${r.a};--b:${r.b}"><button class="kb" data-tur="${esc(id)}">🎾 ${esc(etk(id))}<span>${ek} ›</span></button>${l}</div>`; };
+const turKart = (id, l, ek) => { const r = renk(id); return `<div class="kart lig" style="--a:${r.a};--b:${r.b}"><button class="kb" data-tur="${esc(id)}">${favTur(id) ? '★' : '🎾'} ${esc(etk(id))}<span>${ek} ›</span></button>${l}</div>`; };
 
 function gunIci(k) {
   const l = maclar(m => key(new Date(m.t)) === k), f = l.filter(benim), d = l.filter(m => !benim(m)); let h = '';
   if (f.length) h += `<div class="kart"><div class="kb"><div class="yildiz">★</div>Oyuncularım<span>${f.length} maç</span></div>${f.map(m => mac(m, 1)).join('')}</div>`;
-  const e = [...new Set(d.map(m => m.e))].sort((a, b) => !!slamBul(b) - !!slamBul(a) || etk(a).localeCompare(etk(b), 'tr'));
+  const e = [...new Set(d.map(m => m.e))].sort((a, b) => favTur(b) - favTur(a) || !!slamBul(b) - !!slamBul(a) || etk(a).localeCompare(etk(b), 'tr'));
   for (const id of e) { const x = d.filter(m => m.e === id), o = { in: 0, pre: 1, ert: 2, post: 3 }; h += turKart(id, belli(x).sort((a, b) => o[a.s] - o[b.s] || a.t - b.t).map(m => mac(m)).join('') + belirsiz(x), x.length + ' maç'); }
   if (h) return h;
   if (!N.gunVar(gunBas(k))) return bekle('Maçlar yükleniyor…');
@@ -41,7 +45,7 @@ function siradaki(n) {
   const t = Date.now(), l = Object.entries(N.d.e).filter(([, e]) => e.bas > t).sort((a, b) => a[1].bas - b[1].bas).slice(0, n);
   return l.length ? '<div class="ara">Sıradaki turnuvalar</div>' + l.map(([id]) => satirTur(id)).join('') : '';
 }
-function satirTur(id) { const e = N.d.e[id] || {}, r = renk(id); return `<button class="lgk" data-tur="${esc(id)}" style="--a:${r.a};--b:${r.b}"><div><b>${yilli(id)}</b><small>${[e.bas ? `${gunAy(e.bas)} - ${gunAy(e.son - 864e5)}` : '', (slamBul(id) || e).yer || e.y].filter(Boolean).map(esc).join(' · ')}</small></div><i>›</i></button>`; }
+function satirTur(id) { const e = N.d.e[id] || {}, r = renk(id); return `<button class="lgk" data-tur="${esc(id)}" style="--a:${r.a};--b:${r.b}"><div><b>${favTur(id) ? '★ ' : ''}${yilli(id)}</b><small>${[e.bas ? `${gunAy(e.bas)} - ${gunAy(e.son - 864e5)}${e.son < Date.now() ? ' ' + new Date(e.son).getFullYear() : ''}` : '', (slamBul(id) || e).yer || e.y].filter(Boolean).map(esc).join(' · ')}</small></div><i>›</i></button>`; }
 
 const sampiyon = id => { const m = Object.values(N.d.m).find(x => x.e === id && x.r === 'f' && x.s === 'post' && x.w); return m ? (m.w === 1 ? m.h : m.a) : ''; };
 // Grand Slam kartında en son oynanan ya da süren yıl açılır.
@@ -59,9 +63,10 @@ const E = {
   tturnuva() {
     const t = Date.now(), slam = SLAM.map(s => { const yil = slamYil(s), id = s.no + '-' + yil, e = N.d.e[id] || {}, w = sampiyon(id), son = N.d.e[s.no + '-' + (yil + 1)] || {};
       const a = w ? `${yil} şampiyonu: ${ad(w)}` : e.bas <= t && e.son > t ? 'Şu an oynanıyor' : `${yil} sonuçları`;
-      return `<button class="lgk" data-tur="${id}" style="--a:${s.a};--b:${s.b}"><div><b>${esc(s.ad)}</b><small>${a}<br>${son.bas ? `Sıradaki: ${gunAy(son.bas)} ${new Date(son.bas).getFullYear()}` : esc(s.yer)}</small></div><i>›</i></button>`; }).join('');
-    const bu = Object.entries(N.d.e).filter(([i, e]) => !slamBul(i) && (e.bas ? e.bas <= t && e.son > t : maclar(m => m.e === i && Math.abs(m.t - t) < 3 * 864e5).length)), ge = Object.entries(N.d.e).filter(([, e]) => e.bas > t && e.bas < t + 45 * 864e5).sort((a, b) => a[1].bas - b[1].bas);
-    return `<div class="ust"><h1>Turnuvalar</h1>${y.ayarDugme}</div><div class="ara ilk">Grand Slam</div>${slam}${bu.length ? '<div class="ara">Bu hafta</div>' + bu.map(([i]) => satirTur(i)).join('') : ''}${ge.length ? '<div class="ara">Sıradaki turnuvalar</div>' + ge.map(([i]) => satirTur(i)).join('') : ''}${alt()}`;
+      return `<button class="lgk" data-tur="${id}" style="--a:${s.a};--b:${s.b}"><div><b>${favTur(id) ? '★ ' : ''}${esc(s.ad)}</b><small>${a}<br>${son.bas ? `Sıradaki: ${gunAy(son.bas)} ${new Date(son.bas).getFullYear()}` : esc(s.yer)}</small></div><i>›</i></button>`; }).join('');
+    const fv = Object.keys(N.fav).filter(n => !slamBul(n)).map(n => N.baski(n)).filter(Boolean).sort((a, b) => ((N.d.e[a].son || t) < t) - ((N.d.e[b].son || t) < t) || (N.d.e[a].bas || 0) - (N.d.e[b].bas || 0)), sezon = S().sezon && N.sezonVar();
+    const bu = Object.entries(N.d.e).filter(([i, e]) => !slamBul(i) && !favTur(i) && (e.bas ? e.bas <= t && e.son > t : maclar(m => m.e === i && Math.abs(m.t - t) < 3 * 864e5).length)), ge = Object.entries(N.d.e).filter(([i, e]) => e.bas > t && (slamBul(i) || !favTur(i)) && (sezon || e.bas < t + 45 * 864e5)).sort((a, b) => a[1].bas - b[1].bas);
+    return `<div class="ust"><h1>Turnuvalar</h1>${y.ayarDugme}</div><div class="ara ilk">Grand Slam</div>${slam}${fv.length ? '<div class="ara">★ Favori turnuvalarım</div>' + fv.map(satirTur).join('') : ''}${bu.length ? '<div class="ara">Bu hafta</div>' + bu.map(([i]) => satirTur(i)).join('') : ''}${ge.length ? '<div class="ara">Sıradaki turnuvalar</div>' + ge.map(([i]) => satirTur(i)).join('') : ''}${sezon ? '' : `<button class="kapat" data-tsezon="1" ${N.suren.has('sezon') ? 'disabled' : ''}>${N.suren.has('sezon') ? 'Yükleniyor…' : 'Bütün sezonu göster'}</button>`}${alt()}`;
   },
   tsira() {
     const n = S().tadet || 50, l = N.d.r.slice(0, n), ok = x => { const f = x.o ? x.o - x.s : 0; return f > 0 ? `<i class="yuk">▲${f}</i>` : f < 0 ? `<i class="dus">▼${-f}</i>` : '<i>–</i>'; };
@@ -75,7 +80,7 @@ const E = {
   },
   ttur() {
     const id = S().turK, s = slamBul(id), yil = +id.split('-')[1], e = N.d.e[id] || {}, t = Date.now(), l = maclar(m => m.e === id), w = sampiyon(id), tam = N.d.z['t.' + id];
-    let h = `<div class="ust">${y.geri()}</div><div class="kb ligbas">🎾 ${esc(etk(id))}</div>`;
+    let h = `<div class="ust">${y.geri()}<button class="fav ${favTur(id) ? 'acik' : ''}" data-tturfav="${esc(id)}">${favTur(id) ? '★ Favorim' : '☆ Favori yap'}</button></div><div class="kb ligbas">🎾 ${esc(etk(id))}</div>`;
     if (s) { const by = slamYil(s); h += `<div class="cipler">${[by + 1, by, by - 1].map(q => `<button class="cip ${q === yil ? 'sec' : ''}" data-turyil="${s.no}-${q}">${q}</button>`).join('')}</div>`; }
     if (e.bas) h += `<div class="tar" style="margin:0 8px 12px">${gunAy(e.bas)} - ${gunAy(e.son - 864e5)} ${new Date(e.son).getFullYear()}${s || e.y ? ' · ' + esc(s ? s.yer : e.y) : ''}</div>`;
     if (e.bas > t && !belli(l).length) return h + `<div class="bos">${gunAy(e.bas)} günü başlıyor.<br>Kura çekilince maçlar burada görünür.</div>` + alt();
@@ -100,6 +105,8 @@ const eksik = () => SLAM.map(s => s.no + '-' + slamYil(s)).filter(id => !N.d.z['
 let slamYuk = false;
 async function slamlar() { if (slamYuk) return; slamYuk = true; y.ciz(); for (const id of eksik()) await N.turIste(id); slamYuk = false; y.ciz(); }
 const favYaz = l => { FAV = l; y.yaz('tenis.oyuncular', FAV); };
+const turYaz = o => { N.fav = turTemiz(o); y.yaz('tenis.turnuvalar', N.fav); };
+function turFavDegis(id) { const n = tno(id), o = { ...N.fav }, s = slamBul(id); if (n in o) delete o[n]; else o[n] = s ? s.ref : N.ayGun(id); turYaz(o); y.ciz(); }
 function favDegis(i) { FAV = FAV.includes(i) ? FAV.filter(x => x !== i) : [...FAV, i]; y.yaz('tenis.oyuncular', FAV); y.ciz(); }
 // Açık sayfanın verisi. zorla: aşağı çekme.
 async function yenile(zorla) { const s = S(), i = [N.yenile(zorla)]; if (s.sekme === 'tmac') i.push(N.gunIste(gunBas(s.tgun), zorla)); if (s.sekme === 'ttur') i.push(N.turIste(s.turK, zorla)); return (await Promise.all(i)).some(Boolean) ? 1 : 0; }
@@ -110,11 +117,13 @@ function tikla(d) {
   else if (d.tturb) y.guncelle({ tturB: d.tturb });
   else if (d.oyuncu) y.git({ sekme: 'toyun', oyunK: d.oyuncu });
   else if (d.tfav) favDegis(d.tfav);
+  else if (d.tturfav) turFavDegis(d.tturfav);
+  else if (d.tsezon) { y.guncelle({ sezon: 1 }); N.sezonIste(); y.ciz(); }
   else if (d.tadet) y.guncelle({ tadet: +d.tadet });
   else if (d.tslam) slamlar();
   else if (d.tyenile) yenile(1);
   else return false; return true;
 }
 const zemin = x => x.sekme === 'ttur' ? [renk(x.turK).a, renk(x.turK).b] : ['#6d28d9', '#0f766e'];
-return { E, N, yenile, tikla, zemin, canli: () => N.canli(), fav: () => FAV, favYaz, adlar: () => FAV.map(i => (N.d.p[i] || {}).n).filter(Boolean).join(', ') };
+return { E, N, yenile, tikla, zemin, canli: () => N.canli(), fav: () => FAV, favYaz, tur: () => N.fav, turYaz, adlar: () => FAV.map(i => (N.d.p[i] || {}).n).filter(Boolean).join(', ') };
 };
