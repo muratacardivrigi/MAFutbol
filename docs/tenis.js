@@ -2,7 +2,7 @@
 window.TenisEkran = y => {
 'use strict';
 const { SLAM, slamBul, bilgi, TURLAR, turAd, TenisKaynak } = window.TenisVeri, { esc, g, key, S } = y;
-const N = new TenisKaynak({ al: y.al, oku: () => y.oku('tenis.veri'), sakla: d => y.yaz('tenis.veri', d), degisti: () => { if (S().spor === 'tenis') y.ciz(); } });
+const N = new TenisKaynak({ al: y.al, oku: () => y.oku('tenis.veri'), sakla: d => y.yaz('tenis.veri', d), degisti: () => { if (S().spor === 'tenis') y.bilgiGeldi(); } });
 let FAV = y.oku('tenis.oyuncular'); if (!Array.isArray(FAV) || !FAV.every(x => typeof x === 'string')) FAV = ['5604'];
 // Favori turnuvalar numarayla durur, her yıl geçerlidir: { '970': '0105' }
 const turTemiz = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([k, v]) => /^\d{1,6}$/.test(k) && /^(0[1-9]|1[0-2])([0-2]\d|3[01])$/.test(v)).slice(0, 60));

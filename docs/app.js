@@ -3,7 +3,8 @@
 'use strict';
 const { LIGLER, SABIT, KATALOG, ligSec, ligBul, MILLI, TURKIYE, ILK_FAVORI, Kaynak, sade, ligAdi, espnGunu, canliTablo, zilTemiz, uyariSure, uyariListesi, tercihYaz, tercihOku } = window.Veri;
 const $ = q => document.querySelector(q), esc = x => String(x ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const g = (d, o) => new Intl.DateTimeFormat('tr-TR', o).format(d);
+// Biçimleyici kurmak pahalıdır (sayfa başına 60 kez kurulunca kaydırma takılıyordu): her biçim bir kez kurulur.
+const BICIM = new Map(), g = (d, o) => { const k = JSON.stringify(o); let f = BICIM.get(k); if (!f) BICIM.set(k, f = new Intl.DateTimeFormat('tr-TR', o)); return f.format(d); };
 const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const oku = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
 const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
@@ -11,7 +12,11 @@ const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 let EK = ligSec(oku('futbol.ekligler') || ['fifa.world']);
 const al = async u => { const c = new AbortController(), z = setTimeout(() => c.abort(), 20000); try { const r = await fetch(u, { signal: c.signal, credentials: 'omit' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(z); } };
 
-const K = new Kaynak({ al, oku: () => oku('futbol.veri'), sakla: d => yaz('futbol.veri', d), degisti: () => { hazirla(); ciz(); takvimeYaz(); } });
+const K = new Kaynak({ al, oku: () => oku('futbol.veri'), sakla: d => yaz('futbol.veri', d), degisti: () => { bilgi.f = 1; bilgiGeldi(); } });
+// Yeni gelen bilgi ekrana toplu işlenir; parmak kaydırırken ya da sayfa süzülürken bekletilir (yoksa kaydırma takılır).
+const bilgi = { f: 0, c: 0, z: 0, tut: 0 };   // tut: son parmak hareketinin saati
+function bilgiGeldi() { bilgi.c = 1; if (!bilgi.z) bilgi.z = setTimeout(bilgiIsle, 60); }
+function bilgiIsle() { bilgi.z = 0; if (!bilgi.c) return; if (gecis || Date.now() - bilgi.tut < 2500) { bilgi.z = setTimeout(bilgiIsle, 200); return; } const f = bilgi.f; bilgi.c = bilgi.f = 0; if (f) hazirla(); ciz(); if (f) takvimeYaz(); }
 let FAV = oku('futbol.takimlar'); if (!Array.isArray(FAV) || !FAV.every(x => typeof x === 'string')) FAV = [...ILK_FAVORI];
 let B = new Set(FAV), T = K.d.t, M = [], GUN = {};
 let FAVLIG = new Set((x => Array.isArray(x) ? x : [])(oku('futbol.ligler')).filter(k => LIGLER.some(l => l.k === k)));
@@ -338,7 +343,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '30 Aralık 12.00';
+const SURUM = '30 Aralık 13.18';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -372,7 +377,7 @@ const IT = {
   toyuncu: ['Oyuncularım', '<circle cx="12" cy="8" r="3.800"/><path d="M4.500 20c.7-4.200 3.600-6.300 7.500-6.300s6.800 2.100 7.500 6.300"/>']
 };
 const MENU = () => s.spor === 'tenis' ? IT : I, sporu = k => k in IT ? 'tenis' : 'futbol';
-const TN = window.TenisEkran({ al, oku, yaz, esc, g, key, sade, git, guncelle, geri, ayarDugme, ciz: () => ciz(), S: () => s, arama: () => arama, bin: n => new Intl.NumberFormat('tr-TR').format(n), surum: () => `<div class="durum surum">Sürüm ${esc(SURUM)}</div>` });
+const TN = window.TenisEkran({ al, oku, yaz, esc, g, key, sade, git, guncelle, geri, ayarDugme, ciz: () => ciz(), bilgiGeldi, S: () => s, arama: () => arama, bin: (f => n => f.format(n))(new Intl.NumberFormat('tr-TR')), surum: () => `<div class="durum surum">Sürüm ${esc(SURUM)}</div>` });
 Object.assign(E, TN.E);
 const sporDugme = () => `<div class="spor">${[['futbol', '⚽ Futbol'], ['tenis', '🎾 Tenis']].map(x => `<button class="${s.spor === x[0] ? 'sec' : ''}" data-spor="${x[0]}">${x[1]}</button>`).join('')}</div>`;
 const sayfa = k => (k in I || k in IT ? sporDugme() : '') + E[k]();
@@ -380,13 +385,16 @@ const sayfa = k => (k in I || k in IT ? sporDugme() : '') + E[k]();
 function yenile(zorla) { if (s.spor !== 'tenis') return K.yenile(FAV, zorla); if (TK) K.yenile(FAV); return TN.yenile(zorla); }
 function sporSec(x) { if (x === s.spor) return; sekme(x === 'tenis' ? 'tmac' : 'mac'); yenile(); }
 const SEKME = { ligIci: 'lig', ligekle: 'lig', takimIci: null, ekle: null, ayar: null, ttur: 'tturnuva', toyun: null, tekle: null, tfoto: null };
-// Zemin rengi sayfaya göre; yumuşak değişsin diye yalnız #zemin üzerinde durur.
+// Zemin rengi sayfaya göre. Yeni renk eskisinin üstünde belirir: renk her karede yeniden boyanmasın, kaydırma takılmasın.
+let zeminR = '';
 function zemin(x) {
-  let a = '#0f766e', b = '#1d4ed8'; const st = $('#zemin').style;
+  let a = '#0f766e', b = '#1d4ed8';
   if (sporu(x.sekme) === 'tenis' || x.spor === 'tenis') { [a, b] = TN.zemin(x); }
   const L = x.sekme === 'puan' ? LIGLER.find(l => l.k === x.puan) : x.sekme === 'ligIci' ? ligBul(x.ligK) : null;
   if (L) { a = L.a; b = L.b; } if (x.sekme === 'takimIci') { a = renk(x.takimK); b = renk2(x.takimK); }
-  st.setProperty('--r1', a); st.setProperty('--r2', b);
+  if (zeminR === a + b) return; const ilk = !zeminR, e = document.createElement('i'), kap = $('#zemin'); zeminR = a + b; e.style.setProperty('--r1', a); e.style.setProperty('--r2', b); kap.append(e);
+  while (kap.children.length > 3) kap.firstChild.remove();
+  if (!ilk) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: 'ease-out' }).onfinish = () => { while (e.parentNode && kap.firstChild !== e) kap.firstChild.remove(); };
 }
 // Alt çubuk spor değişince kurulur; seçim balonu (--i) kayarak yer değiştirir.
 function cubukSec(k, i) {
@@ -443,7 +451,7 @@ function belir(k) {
   if (!YERLI && y) $('#m').animate([{ opacity: .1, transform: `translate3d(${y > 0 ? 26 : -26}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: YUMUSAK });
 }
 function kaydirKur() {
-  const kutu = $('#m'), cubuk = $('#alt'), KENAR = 28;
+  const kutu = $('#m'), cubuk = $('#alt'), KENAR = 20;
   document.addEventListener('touchstart', gecisBitir, { passive: true, capture: true });
   document.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || acikMac || acikZil) return;
@@ -451,19 +459,21 @@ function kaydirKur() {
     if (!cb) { const k = h.closest && h.closest('.gunler,.cipler'); if (n < 0 || duzen || x0 < KENAR || x0 > innerWidth - KENAR || (k && k.scrollWidth > k.clientWidth + 1)) return; }
     const yer = () => { const r = cubuk.getBoundingClientRect(); return Math.max(0, Math.min(SIRA.length - 1, (x0 + dx - r.left) / r.width * SIRA.length - .5)); };
     const komsu = () => SIRA[n + (dx < 0 ? 1 : -1)];
-    const bit = () => { h.removeEventListener('touchmove', oyna); h.removeEventListener('touchend', birak); h.removeEventListener('touchcancel', vazgec); };
+    const bit = () => { bilgi.tut = 0; h.removeEventListener('touchmove', oyna); h.removeEventListener('touchend', birak); h.removeEventListener('touchcancel', vazgec); };
     const vazgec = () => { bit(); if (!yon) return; if (cb) { cubuk.classList.remove('surukle'); cubukSec(kok()); } else suzul(null, dx, dx < 0 ? 1 : -1, 1); };
     const birak = () => {
       if (!yon) return bit();
       if (cb) { bit(); const k = SIRA[Math.round(yer())]; cubuk.classList.remove('surukle'); if (k !== s.sekme) belir(k); else cubukSec(k); return; }
       const t = Date.now(), i = iz.find(x => t - x[0] < 90) || iz[iz.length - 1], v = (dx - i[1]) / Math.max(1, t - i[0]), ileri = v * dx > 0, m = Math.abs(dx);
-      if (!komsu() || s.sekme !== SIRA[n] || !(ileri && Math.abs(v) > .3 ? m > 24 : m > 80 && Math.abs(v) < .3)) return vazgec();
+      if (!komsu() || s.sekme !== SIRA[n] || !(ileri && Math.abs(v) > .15 ? m > 18 : m > 60 && Math.abs(v) < .3)) return vazgec();
       bit(); suzul(komsu(), dx, dx < 0 ? 1 : -1, Math.abs(v));
     };
     const oyna = o => {
       if (o.touches.length !== 1) return vazgec();
       const ham = o.touches[0].clientX - x0, dy = Math.abs(o.touches[0].clientY - y0);
-      if (!yon) { if (Math.max(Math.abs(ham), dy) < 10) return; if (Math.abs(ham) < dy * 1.5) return bit(); yon = 1; bas = ham; if (cb) cubuk.classList.add('surukle'); }
+      // Yön: yana belirginse kaydırma başlar, dikey belirginse bırakılır; ikisinin arasındaysa biraz daha beklenir.
+      if (!yon) { const ax = Math.abs(ham), en = Math.max(ax, dy); if (en < 8) return; if (dy > ax * 1.6 || (en >= 24 && dy > ax * 1.1)) return bit(); if (ax < dy * 1.1 && en < 24) return; yon = 1; bas = ham; if (cb) cubuk.classList.add('surukle'); }
+      bilgi.tut = Date.now();
       if (cb) { dx = ham; const y = yer(); return cubukSec(SIRA[Math.round(y)], y); }
       dx = ham - bas; iz.push([Date.now(), dx]); if (iz.length > 12) iz.shift();   // eşik kadar geriden başlar: ilk anda sıçramaz
       const k = dx ? komsu() : null; yanKur(k); const g = k ? dx : dx * .25;
