@@ -107,3 +107,4 @@ tr[data-takim],tr[data-tablo]{cursor:pointer}
 button.kb{width:100%;text-align:left}button.kb span{white-space:nowrap}
 tr.vur td{box-shadow:inset 0 2px #fff,inset 0 -2px #fff}tr.vur td:last-child{box-shadow:inset 0 2px #fff,inset 0 -2px #fff,inset -2px 0 #fff}
 .yap table{margin-top:8px}.yap td{background:rgba(255,255,255,.075)}.yap tr.ben td{background:color-mix(in srgb,var(--t) 55%,rgba(0,0,0,.35))}
+html,body{overflow-x:clip}#alt .uz{background:rgba(255,255,255,.26);opacity:1}
