@@ -244,6 +244,19 @@ class TenisKaynak {
     this.sakla(this.d);
   }
 }
-kok.TenisVeri = { SLAM, slamBul, bilgi, TB, TURLAR, turKod, turAd, turnuvaAd, macKur, gunCoz, turCoz, siraCoz, etGunleri, ULKE, TenisKaynak };
+// Takvim uyarısı (seçim Mac'te, zil: veri.js zilTemiz). Önce favori oyuncu, sonra favori turnuvanın çeyrek finali ve sonrası.
+function tenisSure(m, zil, fav, favTur) {
+  if (m.s !== 'pre' || m.b || !m.h || !m.a) return [];
+  return zil.oyuncu.length && (fav.includes(m.h) || fav.includes(m.a)) ? zil.oyuncu : favTur(m.e) && 'cyf'.includes(m.r || '-') ? zil.tur : [];
+}
+function tenisUyari(d, zil, fav, favTur, simdi) {
+  const ad = i => (d.p[i] || {}).n || '?', r = [];
+  for (const m of Object.values(d.m).sort((a, b) => a.t - b.t || (a.i < b.i ? -1 : 1))) {
+    const dk = m.t > simdi ? tenisSure(m, zil, fav, favTur) : []; if (!dk.length) continue;
+    const b = bilgi(m.e), e = d.e[m.e] || {}; r.push({ i: 'tn-' + m.i, t: m.t, dk, ad: `🎾 ${ad(m.h)} - ${ad(m.a)}`, not: [(b && b.ad) || e.n, turAd(m.r), m.k].filter(Boolean).join(', '), yer: (b && b.s) || e.y || '', sure: 120 });
+  }
+  return r;
+}
+kok.TenisVeri = { tenisSure, tenisUyari, SLAM, slamBul, bilgi, TB, TURLAR, turKod, turAd, turnuvaAd, macKur, gunCoz, turCoz, siraCoz, etGunleri, ULKE, TenisKaynak };
 if (typeof module !== 'undefined') module.exports = kok.TenisVeri;
 })(typeof window !== 'undefined' ? window : globalThis);

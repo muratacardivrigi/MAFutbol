@@ -1,13 +1,13 @@
 import EventKit
 import WebKit
 
-/// Sayfada seçilen maçları ve günlük özetleri Apple Takvim'deki ayrı "MAFutbol" takvimine yazar; iCloud öbür cihazlara taşır.
+/// Sayfada seçilen maçları ve günlük özetleri Apple Takvim'deki ayrı "MASport" takvimine yazar; iCloud öbür cihazlara taşır.
 /// Yalnız kendi takvimindeki, notunda kendi işareti olan ve henüz başlamamış kayıtlara dokunur.
 @MainActor
 final class MacTakvimi: NSObject, WKScriptMessageHandlerWithReply {
     private struct Mac { let no: String, bas: Date, dk: [Double], sure: Double, ad: String, not: String, yer: String }
     private let depo = EKEventStore()
-    private static let ad = "MAFutbol", isaret = "MAFutbol kodu: ", eskiIsaret = "MAFutbol no: ", kayit = "takvimKimligi"
+    private static let ad = "MASport", eskiAd = "MAFutbol", isaret = "MASport kodu: ", eskiIsaret = ["MAFutbol kodu: ", "MAFutbol no: "], kayit = "takvimKimligi"
 
     func userContentController(_ c: WKUserContentController, didReceive ileti: WKScriptMessage) async -> (Any?, String?) {
         guard ileti.frameInfo.isMainFrame, ileti.frameInfo.securityOrigin.protocol == SayfaDosyalari.sema,
@@ -26,18 +26,20 @@ final class MacTakvimi: NSObject, WKScriptMessageHandlerWithReply {
 
     // Notta rakam kalmasın: iPhone 9 haneli maç numarasını telefon numarası sanıp "Ara" düğmesi gösteriyor.
     private static func kod(_ no: String) -> String { String(no.map { $0.isASCII && $0.isNumber ? Array("ABCDEFGHIJ")[$0.wholeNumberValue!] : $0 }) }
-    /// Kaydın kodu; eski sürümün rakamlı işareti de tanınır, kayıt yeniden yazılırken düzelir.
+    /// Kaydın kodu; eski sürümlerin işaretleri de tanınır, kayıt yeniden yazılırken düzelir.
     private static func kodOku(_ not: String?) -> String? {
-        for i in [isaret, eskiIsaret] { if let r = not?.range(of: i) { return kod(not![r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)) } }
+        for i in [isaret] + eskiIsaret { if let r = not?.range(of: i) { return kod(not![r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)) } }
         return nil
     }
     private static func icloudMu(_ s: EKSource?) -> Bool { s?.sourceType == .calDAV && s?.title.lowercased() == "icloud" }
 
+    /// Uygulamanın adı değişti: eski takvim olduğu gibi kalır, yalnız adı yenilenir. Kullanıcının verdiği ada dokunulmaz.
+    private func adDuzelt(_ t: EKCalendar) -> EKCalendar { if t.title == Self.eskiAd { t.title = Self.ad; try? depo.saveCalendar(t, commit: true) }; return t }
     private func takvim() throws -> EKCalendar {
         let d = UserDefaults.standard
-        if let k = d.string(forKey: Self.kayit), let t = depo.calendar(withIdentifier: k) { return t }
-        let var_ = depo.calendars(for: .event).filter { $0.title == Self.ad && $0.allowsContentModifications }
-        if let t = var_.first(where: { Self.icloudMu($0.source) }) ?? var_.first { d.set(t.calendarIdentifier, forKey: Self.kayit); return t }
+        if let k = d.string(forKey: Self.kayit), let t = depo.calendar(withIdentifier: k) { return adDuzelt(t) }
+        let var_ = depo.calendars(for: .event).filter { [Self.ad, Self.eskiAd].contains($0.title) && $0.allowsContentModifications }
+        if let t = var_.first(where: { Self.icloudMu($0.source) }) ?? var_.first { d.set(t.calendarIdentifier, forKey: Self.kayit); return adDuzelt(t) }
         let t = EKCalendar(for: .event, eventStore: depo)
         t.title = Self.ad; t.cgColor = NSColor.systemGreen.cgColor
         t.source = depo.sources.first(where: Self.icloudMu) ?? depo.defaultCalendarForNewEvents?.source ?? depo.sources.first { $0.sourceType == .local }

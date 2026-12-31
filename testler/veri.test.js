@@ -126,7 +126,7 @@ test('günün maçları: maç günü başına tek özet, saati geçen gün yazı
   is.deepEqual(o('hepsi').map(x => x.i), ['gun-2027-01-03', 'gun-2027-01-04']); is.equal(o('hepsi')[0].ad, 'Bugün 4 maç: 12:00 Leeds - Hull City, 13:00 Leeds - Hull City, 22:00 Arsenal - Hull City ve 1 maç daha'); is.equal(o('hepsi')[0].not.split('\n').length, 4);
 });
 test('bozuk ve eski biçimdeki uyarı kaydı düzeltilir', () => {
-  const bos = { mac: {}, takim: {}, lig: {}, fav: [], favlig: [], gun: null }; is.deepEqual(V.zilTemiz(null), bos); is.deepEqual(V.zilTemiz({ gun: { s: 99 }, fav: 'x', lig: 5 }), bos);
+  const bos = { mac: {}, takim: {}, lig: {}, fav: [], favlig: [], oyuncu: [], tur: [], gun: null }; is.deepEqual(V.zilTemiz(null), bos); is.deepEqual(V.zilTemiz({ gun: { s: 99 }, fav: 'x', lig: 5 }), bos);
   is.deepEqual(V.zilTemiz({ mac: { 1: -1, 2: 'x', 3: 0 }, takim: { A: -1, B: 15, C: [] }, fav: [0, 15, 15] }), { ...bos, mac: { 1: [], 3: [0] }, takim: { B: [15] }, fav: [15, 0] });
 });
 test('uygulama açık kalırken: canlı puan, maç bitince ve ESPN tablosu güncellenince aynı kalır', async () => {
@@ -177,6 +177,9 @@ test('eleme turu ve grup maçları ayrılır', () => {
   const m = (lig, slug) => V.macCoz({ id: '1', date: '2026-12-01T20:00Z', season: { slug }, status: { type: { state: 'pre' } }, competitions: [{ competitors: [{ homeAway: 'home', team: { id: '1', displayName: 'A' } }, { homeAway: 'away', team: { id: '2', displayName: 'B' } }] }] }, lig, () => {}).el;
   for (const [l, s] of [['uefa.europa', 'knockout-round-playoffs'], ['uefa.champions', 'round-of-16'], ['uefa.euro', 'final'], ['uefa.nations', 'promotionrelegation-playoffs'], ['fifa.world', '3rd-place-match']]) is.equal(m(l, s), 1, l + s);
   for (const [l, s] of [['uefa.europa', 'league-phase'], ['uefa.nations', 'league-phase'], ['uefa.euro', 'group-stage'], ['ger.1', '2026-27-german-bundesliga'], ['eng.1', '2026-27-english-premier-league']]) is.equal(m(l, s), undefined, l + s);
+});
+test('favori metni: eski ve yeni uygulama adı okunur', () => {
+  const y = V.tercihYaz(['432'], ['eng.1']); is.ok(y.startsWith('MASport favoriler: ')); is.deepEqual(V.tercihOku(y), V.tercihOku(y.replace('MASport', 'MAFutbol'))); is.ok(V.tercihOku(y));
 });
 test('gece yarısını geçen maç: sürerken ve bitince ertesi günün sayfasında da görünür', () => {
   const t = (g, s, d = 0) => new Date(2026, 11, g, s, d).getTime(), m = (g, s, d, hal, ek) => ({ t: t(g, s, d), s: hal, ...ek }), S = V.sarkan;

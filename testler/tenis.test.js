@@ -85,3 +85,11 @@ test('fotoğraf kaynakları: her fotoğrafın çekeni ve lisansı yazılı, her 
   is.deepEqual(fs.readdirSync(yol + 'foto').filter(x => !x.startsWith('.')).sort(), Object.keys(F).map(i => i + '.jpg').sort());
   for (const i in F) { is.ok(/^\d+$/.test(i)); is.equal(F[i].length, 5); is.equal(F[i][4], require('node:crypto').createHash('sha256').update(fs.readFileSync(yol + `foto/${i}.jpg`)).digest('hex').slice(0, 6), i + ': fotoğraf değişmiş, özeti yenile'); is.ok(F[i].every(x => typeof x === 'string' && x), i); is.ok(/^(CC |CC0|Kamu)/.test(F[i][2]), F[i][2]); }
 });
+test('tenis uyarısı: favori oyuncunun her maçı, favori turnuvada yalnız çeyrek final ve sonrası', () => {
+  const m = (i, ek) => ({ i, e: '970-2027', t: SIMDI + 36e5 * +i, h: '1', a: '2', s: 'pre', r: '2', k: 'Court 7', ...ek }), z = (oyuncu, tur) => V.zilTemiz({ oyuncu, tur }), ft = e => e.startsWith('970-');
+  const l = [m('1', { h: '5604' }), m('2'), m('3', { r: 'c' }), m('4', { r: 'f', b: 1 }), m('5', { r: 'y', a: '' }), m('6', { r: 'f', s: 'post' }), m('7', { r: 'f', e: '5-2027' }), m('8', { r: 'y', h: '5604' }), m('-1', { h: '5604' })];
+  const d = { m: Object.fromEntries(l.map(x => [x.i, x])), p: { 1: { n: 'A' }, 2: { n: 'B' }, 5604: { n: 'Zeynep Sönmez' } }, e: { '970-2027': { n: 'Brisbane', y: 'Brisbane' } } }, u = (...x) => T.tenisUyari(d, z(...x), ['5604'], ft, SIMDI);
+  is.deepEqual(u([], []), []); is.deepEqual(u([60], []).map(x => x.i), ['tn-1', 'tn-8']); is.deepEqual(u([], [30]).map(x => x.i), ['tn-3', 'tn-8']);
+  const h = u([60, 0], [30]); is.deepEqual(h.map(x => [x.i, x.dk]), [['tn-1', [60, 0]], ['tn-3', [30]], ['tn-8', [60, 0]]]);
+  is.equal(h[0].ad, '🎾 Zeynep Sönmez - B'); is.ok(/2\. tur, Court 7$/.test(h[0].not)); is.equal(h[0].yer, 'Brisbane'); is.equal(h[0].sure, 120);
+});

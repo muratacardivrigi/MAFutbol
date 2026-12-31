@@ -45,7 +45,7 @@ final class Sayfa: NSObject, ObservableObject, WKNavigationDelegate {
     private func denetle() {
         Task {
             let r = try? await gorunum.callAsyncJavaScript("return JSON.stringify(await Futbol.denetle())", contentWorld: .page) as? String
-            let k = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/MAFutbol.log")
+            let k = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/MASport.log")
             guard let d = try? FileHandle(forWritingTo: k) else { return }
             defer { try? d.close() }
             _ = try? d.seekToEnd(); try? d.write(contentsOf: Data("\(Date().formatted(.iso8601)) açık uygulama: \(r ?? "yanıt yok")\n".utf8))
@@ -101,15 +101,15 @@ final class ArkaPlan: NSObject, NSApplicationDelegate {
 
 @main
 enum Giris {
-    @MainActor static func main() { if CommandLine.arguments.contains("--arkaplan") { ArkaPlan.calistir() } else { MAFutbolApp.main() } }
+    @MainActor static func main() { if CommandLine.arguments.contains("--arkaplan") { ArkaPlan.calistir() } else { MASportApp.main() } }
 }
 
-struct MAFutbolApp: App {
+struct MASportApp: App {
     @StateObject private var sayfa = Sayfa()
     private let sekmeler = [("Maçlar", "mac"), ("Takvim", "takvim"), ("Ligler", "lig"), ("Puan Durumu", "puan"), ("Takımlarım", "takim")]
 
     var body: some Scene {
-        Window("Futbol", id: "ana") {
+        Window("MASport", id: "ana") {
             SayfaKutusu(sayfa: sayfa)
                 .ignoresSafeArea()
                 .frame(minWidth: 400, minHeight: 600)

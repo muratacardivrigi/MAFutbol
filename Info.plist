@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleExecutable</key>        <string>MAFutbol</string>
+    <key>CFBundleExecutable</key>        <string>MASport</string>
     <key>CFBundleIdentifier</key>        <string>app.mafutbol</string>
-    <key>CFBundleName</key>              <string>MAFutbol</string>
-    <key>CFBundleDisplayName</key>       <string>MAFutbol</string>
+    <key>CFBundleName</key>              <string>MASport</string>
+    <key>CFBundleDisplayName</key>       <string>MASport</string>
     <key>CFBundleVersion</key>           <string>1</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleIconFile</key>          <string>AppIcon</string>
@@ -13,7 +13,7 @@
     <key>CFBundleDevelopmentRegion</key> <string>tr</string>
     <key>NSHighResolutionCapable</key>   <true/>
     <key>LSMinimumSystemVersion</key>    <string>14.0</string>
-    <key>NSCalendarsFullAccessUsageDescription</key> <string>Seçtiğin maçları MAFutbol takvimine yazmak ve saati değişince düzeltmek için.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key> <string>Seçtiğin maçları MASport takvimine yazmak ve saati değişince düzeltmek için.</string>
     <key>LSApplicationCategoryType</key> <string>public.app-category.sports</string>
 </dict>
 </plist>

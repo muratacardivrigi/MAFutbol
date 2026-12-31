@@ -1,8 +1,8 @@
 // Kadın tenisi ekranları. app.js kurar ve ortak araçları (y) verir; her metin esc() ile yazılır.
 window.TenisEkran = y => {
 'use strict';
-const { SLAM, slamBul, bilgi, TURLAR, turAd, TenisKaynak } = window.TenisVeri, { sarkan } = window.Veri, { esc, g, key, S } = y;
-const N = new TenisKaynak({ al: y.al, oku: () => y.oku('tenis.veri'), sakla: d => y.yaz('tenis.veri', d), degisti: () => { if (S().spor === 'tenis') y.bilgiGeldi(); } });
+const { SLAM, slamBul, bilgi, TURLAR, turAd, TenisKaynak, tenisSure, tenisUyari } = window.TenisVeri, { sarkan } = window.Veri, { esc, g, key, S } = y;
+const N = new TenisKaynak({ al: y.al, oku: () => y.oku('tenis.veri'), sakla: d => y.yaz('tenis.veri', d), degisti: () => { if (S().spor === 'tenis') y.bilgiGeldi(); y.uyariGeldi(); } });
 let FAV = y.oku('tenis.oyuncular'); if (!Array.isArray(FAV) || !FAV.every(x => typeof x === 'string')) FAV = ['5604'];
 // Favori turnuvalar numarayla durur, her yıl geçerlidir: { '970': '0105' }
 const turTemiz = o => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).filter(([k, v]) => /^\d{1,6}$/.test(k) && /^(0[1-9]|1[0-2])([0-2]\d|3[01])$/.test(v)).slice(0, 60));
@@ -28,10 +28,11 @@ const ulke = i => (sira().get(i) || {}).ul || '';
 const bekle = v => N.hata ? '<div class="bos">Tenis bilgisi alınamadı.<br>İnternet bağlantını kontrol et.<br><br><button class="cam" data-tyenile="1">Yeniden dene</button></div>' : `<div class="bos">${v || 'Yükleniyor…'}</div>`;
 const alt = () => (N.hata && N.d.son ? `<div class="durum">Bağlantı yok ya da eksik. Son yenileme: ${g(N.d.son, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div>` : N.d.son ? `<div class="durum">Son yenileme: ${g(N.d.son, { hour: '2-digit', minute: '2-digit' })} · Saatler Türkiye saati</div>` : '') + y.surum();
 
+const zilli = m => { const z = y.zil(); return z && tenisSure(m, z, FAV, favTur).length > 0; };
 function mac(m, yer) {
   const sat = (i, seri, k) => { const w = m.s === 'post' && m.w ? (m.w === k ? 'kaz' : 'yen') : ''; return `<button class="ts ${w}" ${i ? `data-oyuncu="${esc(i)}"` : 'disabled'}>${bayrak((N.d.p[i] || {}).u)}<span>${FAV.includes(i) ? '★ ' : ''}${ad(i)}${seri ? ` <em>${+seri}</em>` : ''}</span>${(m.st || []).map((s, j) => { const b = s[k - 1], r = s[2 - k], sur = m.s === 'in' && j === m.st.length - 1; return `<b class="${sur ? 'sur' : b > r ? 'al' : ''}">${+b}${s.length > 2 && b < r ? `<sup>${+s[2]}</sup>` : ''}</b>`; }).join('')}</button>`; };
   const d = m.s === 'in' ? (m.d === 'ara' ? 'Ara verildi' : `● Canlı${m.st && m.st.length ? `, ${m.st.length}. set` : ''}`) : m.s === 'ert' ? 'Ertelendi' : m.s === 'post' ? (m.d === 'ret' ? 'Çekilmeyle bitti' : m.d === 'wo' ? 'Hükmen bitti' : 'Bitti') : m.b ? 'Saati belli değil' : g(m.t, { hour: '2-digit', minute: '2-digit' });
-  return `<div class="tm ${m.s === 'in' ? 'can' : ''}"><div class="tu"><b>${d}</b><span>${[yer ? etk(m.e) : '', turAd(m.r), m.k].filter(Boolean).map(esc).join(' · ')}</span></div>${sat(m.h, m.sh, 1)}${sat(m.a, m.sa, 2)}</div>`;
+  return `<div class="tm ${m.s === 'in' ? 'can' : ''}"><div class="tu"><b>${zilli(m) ? '🔔 ' : ''}${d}</b><span>${[yer ? etk(m.e) : '', turAd(m.r), m.k].filter(Boolean).map(esc).join(' · ')}</span></div>${sat(m.h, m.sh, 1)}${sat(m.a, m.sa, 2)}</div>`;
 }
 const gunlu = (l, yer) => { let q = '', h = ''; for (const m of l) { const k = key(new Date(m.t)); if (k !== q) { q = k; h += `<div class="tar">${gunAd(m.t)}</div>`; } h += mac(m, yer); } return h; };
 // Rakipleri belli olmayan maçlar tek satırda toplanır.
@@ -124,8 +125,8 @@ let slamYuk = false;
 async function slamlar() { if (slamYuk) return; slamYuk = true; y.ciz(); for (const id of eksik()) await N.turIste(id); slamYuk = false; y.ciz(); }
 const favYaz = l => { FAV = l; y.yaz('tenis.oyuncular', FAV); };
 const turYaz = o => { N.fav = turTemiz(o); y.yaz('tenis.turnuvalar', N.fav); };
-function turFavDegis(id) { const n = tno(id), o = { ...N.fav }, s = slamBul(id); if (n in o) delete o[n]; else o[n] = s ? s.ref : N.ayGun(id); turYaz(o); y.ciz(); }
-function favDegis(i) { FAV = FAV.includes(i) ? FAV.filter(x => x !== i) : [...FAV, i]; y.yaz('tenis.oyuncular', FAV); y.ciz(); }
+function turFavDegis(id) { const n = tno(id), o = { ...N.fav }, s = slamBul(id); if (n in o) delete o[n]; else o[n] = s ? s.ref : N.ayGun(id); turYaz(o); y.ciz(); y.uyariGeldi(); }
+function favDegis(i) { FAV = FAV.includes(i) ? FAV.filter(x => x !== i) : [...FAV, i]; y.yaz('tenis.oyuncular', FAV); y.ciz(); y.uyariGeldi(); }
 // Açık sayfanın verisi. zorla: aşağı çekme.
 async function yenile(zorla) { const s = S(), i = [N.yenile(zorla)]; if (s.sekme === 'tmac') i.push(N.gunIste(gunBas(s.tgun), zorla)); if (s.sekme === 'ttur') i.push(N.turIste(s.turK, zorla)); return (await Promise.all(i)).some(Boolean) ? 1 : 0; }
 function tikla(d) {
@@ -143,5 +144,6 @@ function tikla(d) {
   else return false; return true;
 }
 const zemin = x => x.sekme === 'ttur' ? [renk(x.turK).a, renk(x.turK).b] : ['#6d28d9', '#0f766e'];
-return { E, N, yenile, tikla, zemin, canli: () => N.canli(), fav: () => FAV, favYaz, tur: () => N.fav, turYaz, adlar: () => FAV.map(i => (N.d.p[i] || {}).n).filter(Boolean).join(', ') };
+return { E, N, yenile, tikla, zemin, canli: () => N.canli(), fav: () => FAV, favYaz, tur: () => N.fav, turYaz, turAdlar: () => Object.keys(N.fav).map(n => slamBul(n) || bilgi(n + '-' + new Date().getFullYear()) || bilgi(n + '-' + (new Date().getFullYear() + 1)) || { ad: (N.d.e[N.baski(n)] || {}).n }).map(x => x.ad).filter(Boolean).join(', '),
+  uyarilar: zil => tenisUyari(N.d, zil, FAV, favTur, Date.now()), bilinen: () => Object.keys(N.d.m).map(i => 'tn-' + i), suruyor: () => N.suren.has('yenile'), saglam: () => !N.hata && !!N.d.son, adlar: () => FAV.map(i => (N.d.p[i] || {}).n).filter(Boolean).join(', ') };
 };

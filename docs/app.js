@@ -42,7 +42,8 @@ let ZIL = zilTemiz(oku('futbol.zil')), acikZil = null, tkv = null, sonYazi = '';
 const SURE = [[1440, '1 gün önce'], [120, '2 saat önce'], [60, '1 saat önce'], [30, '30 dakika önce'], [15, '15 dakika önce'], [0, 'Maç başlarken']];
 const sureAd = n => (SURE.find(x => x[0] === n) || [0, n + ' dakika önce'])[1], sureler = l => l.length ? l.map(sureAd).join('<br>') : 'Uyarı yok';
 const GUNK = { fav: 'Yalnız takımlarım', lig: 'Takımlarım ve favori liglerim', hepsi: 'Listemdeki bütün liglerin maçları' };
-const zilAl = (t, k) => t === 'fav' || t === 'favlig' ? ZIL[t] : t === 'mac' ? (K.d.m[k] ? uyariSure(K.d.m[k], ZIL, B, FAVLIG) : []) : ZIL[t][k] || [];
+const GENEL = { fav: 1, favlig: 1, oyuncu: 1, tur: 1 }, tenisZil = () => ZIL.oyuncu.length + ZIL.tur.length > 0;   // GENEL: tek düğmeyle kurulan uyarılar
+const zilAl = (t, k) => t in GENEL ? ZIL[t] : t === 'mac' ? (K.d.m[k] ? uyariSure(K.d.m[k], ZIL, B, FAVLIG) : []) : ZIL[t][k] || [];
 const zilKisa = l => l.length > 1 ? l.length + ' uyarı' : l.length ? sureAd(l[0]) : 'Uyarı kur';
 const zilli = m => TK && m.s === 'pre' && uyariSure(m, ZIL, B, FAVLIG).length > 0;
 const zilDugme = (t, k) => TK ? `<button class="cam zil ${zilAl(t, k).length ? 'acik' : ''}" data-zil="${esc(t + ':' + k)}">🔔 ${zilKisa(zilAl(t, k))}</button>` : '';
@@ -52,26 +53,28 @@ function zilSec(n) { const l = acikZil.l; acikZil.l = n < 0 ? [] : l.includes(n)
 function gunSec(x) { const g = acikZil.g || { s: 10, k: 'fav' }; acikZil.g = x === 'yok' ? null : x in GUNK ? { ...g, k: x } : { ...g, s: +x }; yaprak(); }
 function zilKaydet() {
   const { t, k, l, g } = acikZil, m = K.d.m[k];
-  if (t === 'gun') ZIL.gun = g; else if (t === 'fav' || t === 'favlig') ZIL[t] = l;
+  if (t === 'gun') ZIL.gun = g; else if (t in GENEL) ZIL[t] = l;
   else if (t === 'mac' ? m && l.join() === uyariSure(m, ZIL, B, FAVLIG, false).join() : !l.length) delete ZIL[t][k]; else ZIL[t][k] = l;
   for (const i in ZIL.mac) if (K.d.m[i] && K.d.m[i].s === 'post') delete ZIL.mac[i];
-  yaz('futbol.zil', ZIL); acikZil = null; ciz(); takvimeYaz();
+  yaz('futbol.zil', ZIL); acikZil = null; ciz(); takvimeYaz(); if (tenisZil()) TN.yenile();
 }
+// Tenis bilgisi parça parça gelir: takvim, gelenler durulunca bir kez yazılır.
+let uyariZ = 0; function uyariGeldi() { if (!TK || !tenisZil()) return; clearTimeout(uyariZ); uyariZ = setTimeout(takvimeYaz, 1500); }
 async function takvimeYaz() {
-  if (!TK || K.yuk || !K.d.son) return;
-  const dolu = !!(ZIL.gun || ZIL.fav.length || ZIL.favlig.length || [ZIL.mac, ZIL.takim, ZIL.lig].some(x => Object.keys(x).length)); if (!dolu && !oku('futbol.takvimVar')) return;
+  const tn = tenisZil(); if (!TK || K.yuk || !K.d.son || (tn && TN.suruyor())) return;
+  const dolu = !!(ZIL.gun || Object.keys(GENEL).some(x => ZIL[x].length) || [ZIL.mac, ZIL.takim, ZIL.lig].some(x => Object.keys(x).length)); if (!dolu && !oku('futbol.takvimVar')) return;
   // Bağlantı eksikse yalnız bilinen maçlar ve özetler kaldırılır: yüklenemeyen maçın uyarısı silinmesin.
-  const tum = Object.values(K.d.m), l = uyariListesi(tum, T, ZIL, B, FAVLIG, Date.now()), v = new Set(l.map(m => m.i));
-  const y = { maclar: l, tam: !K.hata, kaldir: [...tum.map(m => m.i), ...tum.map(m => 'gun-' + key(new Date(m.t)))].filter(i => !v.has(i)) }, im = JSON.stringify([l, y.tam]); if (im === sonYazi) return;
+  const tum = Object.values(K.d.m), l = [...uyariListesi(tum, T, ZIL, B, FAVLIG, Date.now()), ...(tn ? TN.uyarilar(ZIL) : [])], v = new Set(l.map(m => m.i));
+  const y = { maclar: l, tam: !K.hata && (!tn || TN.saglam()), kaldir: [...tum.map(m => m.i), ...TN.bilinen(), ...tum.map(m => 'gun-' + key(new Date(m.t)))].filter(i => !v.has(i)) }, im = JSON.stringify([l, y.tam]); if (im === sonYazi) return;
   sonYazi = im; yaz('futbol.takvimVar', dolu);
   try { tkv = await TK.postMessage(y); } catch (_) { tkv = { hata: 'yazma' }; }
-  if (tkv.hata) sonYazi = ''; else { tkv.o = l.filter(m => m.i.startsWith('gun-')).length; tkv.m = l.length - tkv.o; yaz('futbol.takvimSon', Date.now()); } ciz();
+  if (tkv.hata) sonYazi = ''; else { tkv.o = l.filter(m => m.i.startsWith('gun-')).length; tkv.n = l.filter(m => m.i.startsWith('tn-')).length; tkv.m = l.length - tkv.o - tkv.n; yaz('futbol.takvimSon', Date.now()); } ciz();
 }
 function tkvYazi() {
   if (!tkv) return '';
-  if (tkv.hata === 'izin') return 'Takvim izni yok. Sistem Ayarları → Gizlilik ve Güvenlik → Takvimler bölümünde MAFutbol için Tam Erişim seç, sonra MAFutbol\'u kapatıp aç.';
-  if (tkv.hata) return 'Takvime yazılamadı. MAFutbol\'u kapatıp yeniden aç.';
-  return `Takvimde ${tkv.m} maç${tkv.o ? ` ve ${tkv.o} günlük özet` : ''} var` + (tkv.icloud ? '. iPhone ve iPad\'ine iCloud ile gelir.' : ', ama iCloud takvimi bulunamadı: uyarılar yalnız bu Mac\'te gelir.') + ` Son denetim: ${g(oku('futbol.takvimSon') || Date.now(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Mac açıkken her gün 09:00\'da kendiliğinden denetlenir.`;
+  if (tkv.hata === 'izin') return 'Takvim izni yok. Sistem Ayarları → Gizlilik ve Güvenlik → Takvimler bölümünde MASport için Tam Erişim seç, sonra MASport\'u kapatıp aç.';
+  if (tkv.hata) return 'Takvime yazılamadı. MASport\'u kapatıp yeniden aç.';
+  return `Takvimde ${tkv.m} futbol maçı${tkv.n ? `, ${tkv.n} tenis maçı` : ''}${tkv.o ? ` ve ${tkv.o} günlük özet` : ''} var` + (tkv.icloud ? '. iPhone ve iPad\'ine iCloud ile gelir.' : ', ama iCloud takvimi bulunamadı: uyarılar yalnız bu Mac\'te gelir.') + ` Son denetim: ${g(oku('futbol.takvimSon') || Date.now(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Mac açıkken her gün 09:00, 15:00 ve 21:00\'de kendiliğinden denetlenir.`;
 }
 
 function ligEkCikar(k) {
@@ -162,8 +165,8 @@ function cekKur() {
 // Mac'in günlük takvim denetimi buradan çağırır: maç saatleri yenilenir, takvim yeniden yazılır. İnternet yoksa birkaç kez denenir.
 async function denetle() {
   await K.bitsin();
-  for (let i = 0; i < 3; i++) { await K.yenile(FAV); await K.bitsin(); if (!K.hata) break; await new Promise(r => setTimeout(r, 30e3)); }
-  sonYazi = ''; await takvimeYaz(); return { hata: K.hata, takvim: tkv ? tkv.hata || 'tamam' : 'uyarı yok', mac: (tkv && tkv.m) || 0, ozet: (tkv && tkv.o) || 0 };
+  for (let i = 0; i < 3; i++) { await Promise.all([K.yenile(FAV), tenisZil() && TN.yenile()]); await K.bitsin(); if (!K.hata && (!tenisZil() || TN.saglam())) break; await new Promise(r => setTimeout(r, 30e3)); }
+  sonYazi = ''; await takvimeYaz(); return { hata: K.hata, takvim: tkv ? tkv.hata || 'tamam' : 'uyarı yok', mac: (tkv && tkv.m) || 0, tenis: (tkv && tkv.n) || 0, ozet: (tkv && tkv.o) || 0 };
 }
 
 const resim = (l, w) => l && l.startsWith('https://') ? l + '/small' : l ? 'https://a.espncdn.com/combiner/i?img=/i/' + encodeURI(l) + `&w=${w}&h=${w}` : '';
@@ -288,8 +291,9 @@ const E = {
       + kart('★ Favori ligler', !TK ? [] : LIGLER.map(x => `<button class="sat ${FAVLIG.has(x.k) ? 'acik' : ''}" data-favlig="${x.k}">${logo(x, 80, 'slogo')}${esc(x.ad)}<i>${FAVLIG.has(x.k) ? '★' : '+'}</i></button>`));
     h += `<div class="kart"><div class="kb">Favorileri başka cihaza taşı</div><div class="durum sol">Favoriler her cihazda ayrı durur. Birinde Kopyala, öbüründe Yapıştır'a dokun: takımlar, tenisçiler, tenis turnuvaları${TK ? ', favori ligler' : ''} ve eklediğin ligler aynı olur.</div><div class="saatler"><button class="cip" data-tasi="kopyala">Kopyala</button><button class="cip" data-tasi="yapistir">Yapıştır</button></div>${tasi ? `<div class="durum">${esc(tasi)}</div>` : ''}${tasi.startsWith('Aşağıdaki') ? '<input class="ara2" id="yapis" type="text" placeholder="Buraya yapıştır" autocomplete="off">' : ''}</div>`;
     h += `<div class="kart"><div class="kb">Güncelle</div><div class="durum sol">Skorlar${YERLI ? '' : ' ve uygulama'} kendiliğinden yenilenir. Bir şey eksik ya da takılı görünürse buna dokun: ${YERLI ? '' : 'yeni sürüme bakılır, '}bütün maçlar ve puan tabloları baştan alınır.${YERLI ? '' : ' Yalnız skorları tazelemek için herhangi bir sayfanın en üstünde ekranı aşağı çek.'}</div><div class="saatler"><button class="cip" data-guncelle="1" ${guncelleniyor ? 'disabled' : ''}>${guncelleniyor ? 'Güncelleniyor…' : 'Şimdi güncelle'}</button></div>${gnc ? `<div class="durum">${esc(gnc)}</div>` : ''}</div>`;
-    if (!TK) return h + kart('🔔 Uyarılar', ['<div class="durum">Uyarılar Mac\'teki MAFutbol\'un Ayarlar sayfasında kurulur, bu cihaza Takvim uygulamasından gelir.</div>']) + altBilgi();
+    if (!TK) return h + kart('🔔 Uyarılar', ['<div class="durum">Uyarılar Mac\'teki MASport\'un Ayarlar sayfasında kurulur, bu cihaza Takvim uygulamasından gelir.</div>']) + altBilgi();
     h += kart('🔔 Genel uyarılar', [genel('fav', 'Favori takımlarımın bütün maçları', FAV.length + ' takım'), genel('favlig', 'Favori liglerimin bütün maçları', ligler || 'Önce yukarıdan favori lig seç'),
+      genel('oyuncu', '🎾 Favori tenisçilerimin bütün maçları', esc(TN.adlar()) || 'Önce yukarıdan favori tenisçi seç'), genel('tur', '🎾 Favori turnuvalarımda çeyrek final ve sonrası', esc(TN.turAdlar()) || 'Önce Tenis → Turnuvalar\'dan bir turnuvayı favori yap'),
       `<button class="sat" data-zil="gun:"><span>Günün maçları<br><em>Maç olan günlerde “Bugün şu maçlar var”</em></span><small>${ZIL.gun ? 'Saat ' + String(ZIL.gun.s).padStart(2, '0') + ':00<br>' + GUNK[ZIL.gun.k] : 'Kapalı'}</small></button>`]);
     h += kart('🔔 Tek tek kurdukların', [...LIGLER.filter(x => x.k in ZIL.lig).map(x => sat('lig', x.k, esc(x.ad))), ...Object.keys(ZIL.takim).filter(i => T[i]).map(i => sat('takim', i, arma(i) + ad(i))),
       ...Object.keys(ZIL.mac).map(i => K.d.m[i]).filter(m => m && m.s !== 'post' && T[m.h] && T[m.a]).sort((a, b) => a.t - b.t).map(m => sat('mac', m.i, `<span>${ad(m.h)} - ${ad(m.a)}<br><em>${gunAd(m.t)}${m.b ? '' : ', ' + saat(m)}</em></span>`))]);
@@ -350,7 +354,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '31 Aralık 00.23';
+const SURUM = '31 Aralık 10.00';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -361,8 +365,8 @@ function zilYaprak() {
   const { t, k, l, g } = acikZil, m = t === 'mac' && K.d.m[k], sat = (v, a, sec, veri) => `<button class="sat ${sec ? 'acik' : ''}" data-${veri}="${v}">${a}<i>${sec ? '✓' : ''}</i></button>`;
   const son = '<button class="kapat tamam" data-zilkaydet="1">Tamam</button><button class="kapat" data-kapat="1">Vazgeç</button></div>';
   if (t === 'gun') return `<div class="yap"><div class="kb">🔔 Günün maçları</div>${sat('yok', 'Kapalı', !g, 'gunsec')}<div class="tar">Hangi maçlar?</div>${Object.keys(GUNK).map(x => sat(x, GUNK[x], g && g.k === x, 'gunsec')).join('')}<div class="tar">Saat kaçta?</div><div class="saatler">${[8, 9, 10, 12].map(x => `<button class="cip ${g && g.s === x ? 'sec' : ''}" data-gunsec="${x}">${String(x).padStart(2, '0')}:00</button>`).join('')}</div>${son}`;
-  const b = m ? `${ad(m.h)} - ${ad(m.a)}` : t === 'fav' ? 'Favori takımlarımın bütün maçları' : t === 'favlig' ? 'Favori liglerimin bütün maçları' : t === 'takim' ? `${ad(k)}: bütün maçları` : `${esc((LIGLER.find(x => x.k === k) || {}).ad)}: bütün maçlar`;
-  return `<div class="yap"><div class="kb">🔔 ${b}</div><div class="tar">Birden fazla seçebilirsin</div>${sat(-1, 'Uyarı yok', !l.length, 'sure')}${SURE.map(x => sat(x[0], x[1], l.includes(x[0]), 'sure')).join('')}${m && m.b ? '<div class="durum">Bu maçın saati henüz belli değil. Belli olunca takvime eklenir.</div>' : ''}${son}`;
+  const b = m ? `${ad(m.h)} - ${ad(m.a)}` : t === 'fav' ? 'Favori takımlarımın bütün maçları' : t === 'favlig' ? 'Favori liglerimin bütün maçları' : t === 'oyuncu' ? 'Favori tenisçilerimin bütün maçları' : t === 'tur' ? 'Favori turnuvalarım: çeyrek, yarı final ve final' : t === 'takim' ? `${ad(k)}: bütün maçları` : `${esc((LIGLER.find(x => x.k === k) || {}).ad)}: bütün maçlar`;
+  return `<div class="yap"><div class="kb">🔔 ${b}</div><div class="tar">Birden fazla seçebilirsin</div>${sat(-1, 'Uyarı yok', !l.length, 'sure')}${SURE.map(x => sat(x[0], x[1], l.includes(x[0]), 'sure')).join('')}${m && m.b ? '<div class="durum">Bu maçın saati henüz belli değil. Belli olunca takvime eklenir.</div>' : ''}${t === 'oyuncu' || t === 'tur' ? '<div class="durum">Tenis maçları genellikle bir iki gün önceden belli olur. Saat, önceki maçlar uzarsa kayabilir.</div>' : ''}${son}`;
 }
 function yaprak() {
   const o = $('#ortu'), m = acikMac && K.d.m[acikMac]; o.hidden = !m && !acikZil; if (acikZil) { o.innerHTML = zilYaprak(); return; } if (!m) return;
@@ -384,12 +388,12 @@ const IT = {
   toyuncu: ['Oyuncularım', '<circle cx="12" cy="8" r="3.800"/><path d="M4.500 20c.7-4.200 3.600-6.300 7.500-6.300s6.800 2.100 7.500 6.300"/>']
 };
 const MENU = () => s.spor === 'tenis' ? IT : I, sporu = k => k in IT ? 'tenis' : 'futbol';
-const TN = window.TenisEkran({ al, oku, yaz, esc, g, key, sade, git, guncelle, geri, ayarDugme, ciz: () => ciz(), bilgiGeldi, S: () => s, arama: () => arama, bin: (f => n => f.format(n))(new Intl.NumberFormat('tr-TR')), surum: () => `<div class="durum surum">Sürüm ${esc(SURUM)}</div>` });
+const TN = window.TenisEkran({ al, oku, yaz, esc, g, key, sade, git, guncelle, geri, ayarDugme, ciz: () => ciz(), bilgiGeldi, uyariGeldi, zil: () => TK ? ZIL : null, S: () => s, arama: () => arama, bin: (f => n => f.format(n))(new Intl.NumberFormat('tr-TR')), surum: () => `<div class="durum surum">Sürüm ${esc(SURUM)}</div>` });
 Object.assign(E, TN.E);
 const sporDugme = () => `<div class="spor">${[['futbol', '⚽ Futbol'], ['tenis', '🎾 Tenis']].map(x => `<button class="${s.spor === x[0] ? 'sec' : ''}" data-spor="${x[0]}">${x[1]}</button>`).join('')}</div>`;
 const sayfa = k => (k in I || k in IT ? sporDugme() : '') + E[k]();
 // Açık sporun bilgisi yenilenir; Mac'te takvim uyarıları için futbol hep yenilenir.
-function yenile(zorla) { if (s.spor !== 'tenis') return K.yenile(FAV, zorla); if (TK) K.yenile(FAV); return TN.yenile(zorla); }
+function yenile(zorla) { if (s.spor !== 'tenis') { if (TK && tenisZil()) TN.yenile(); return K.yenile(FAV, zorla); } if (TK) K.yenile(FAV); return TN.yenile(zorla); }
 function sporSec(x) { if (x === s.spor) return; sekme(x === 'tenis' ? 'tmac' : 'mac'); yenile(); }
 const SEKME = { ligIci: 'lig', ligekle: 'lig', takimIci: null, ekle: null, ayar: null, ttur: 'tturnuva', toyun: null, tekle: null, tfoto: null };
 // Zemin rengi sayfaya göre. Yeni renk eskisinin üstünde belirir: renk her karede yeniden boyanmasın, kaydırma takılmasın.

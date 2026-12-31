@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "MAFutbol",
+    name: "MASport",
     platforms: [.macOS(.v14)],
-    targets: [.executableTarget(name: "MAFutbol", path: "Sources/MAFutbol")]
+    targets: [.executableTarget(name: "MASport", path: "Sources/MASport")]
 )

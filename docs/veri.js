@@ -349,9 +349,10 @@ class Kaynak {
 }
 // Takvim uyarıları (yalnız Mac'te seçilir). mac/takim/lig: kimlik → [kaç dakika önce, …]; maçta [] = bu maç için kapalı.
 // fav / favlig: favori takımların / favori liglerin bütün maçları. gun: { s: saat, k: 'fav' | 'lig' (takımlar + favori ligler) | 'hepsi' } → her maç günü "Bugün …" özeti.
+// oyuncu / tur: favori tenisçilerin bütün maçları / favori tenis turnuvalarında çeyrek final ve sonrası (listesi tenis-veri.js'te).
 function zilTemiz(z) {
   const sure = x => [...new Set((Array.isArray(x) ? x : [x]).filter(n => Number.isInteger(n) && n >= 0 && n <= 10080))].sort((a, b) => b - a);
-  const r = { mac: {}, takim: {}, lig: {}, fav: sure(z && z.fav), favlig: sure(z && z.favlig), gun: null }, g = z && z.gun;
+  const r = { mac: {}, takim: {}, lig: {}, fav: sure(z && z.fav), favlig: sure(z && z.favlig), oyuncu: sure(z && z.oyuncu), tur: sure(z && z.tur), gun: null }, g = z && z.gun;
   for (const t of ['mac', 'takim', 'lig']) for (const k in (z && z[t]) || {}) { const v = z[t][k], l = sure(v); if (l.length || (t === 'mac' && (v === -1 || (Array.isArray(v) && !v.length)))) r[t][k] = l; }
   if (g && Number.isInteger(g.s) && g.s >= 0 && g.s < 24) r.gun = { s: g.s, k: ['lig', 'hepsi'].includes(g.k) ? g.k : 'fav' };
   return r;
@@ -379,9 +380,9 @@ function uyariListesi(maclar, T, zil, fav, favLig, simdi) {
   return r;
 }
 // Favorileri cihazlar arasında panoyla taşımak için kısa metin.
-const tercihYaz = (takim, lig, ek = [], oyuncu, tur) => `MAFutbol favoriler: ${takim.join(',')} | ${lig.join(',')} | ${ek.join(',')}${oyuncu ? ' | ' + oyuncu.join(',') : ''}${oyuncu && tur ? ' | ' + Object.entries(tur).map(x => x.join('.')).join(',') : ''}`;
+const tercihYaz = (takim, lig, ek = [], oyuncu, tur) => `MASport favoriler: ${takim.join(',')} | ${lig.join(',')} | ${ek.join(',')}${oyuncu ? ' | ' + oyuncu.join(',') : ''}${oyuncu && tur ? ' | ' + Object.entries(tur).map(x => x.join('.')).join(',') : ''}`;
 function tercihOku(y) {
-  const m = /MAFutbol favoriler: ([0-9a-z,]*) \| ([a-z0-9._,]*)(?: \| ([a-z0-9._,]*)(?: \| ([0-9,]*)(?: \| ([0-9.,]*))?)?)?/.exec(String(y || '').slice(0, 5000)); if (!m) return null;
+  const m = /MA(?:Sport|Futbol) favoriler: ([0-9a-z,]*) \| ([a-z0-9._,]*)(?: \| ([a-z0-9._,]*)(?: \| ([0-9,]*)(?: \| ([0-9.,]*))?)?)?/.exec(String(y || '').slice(0, 5000)); if (!m) return null;
   const takim = [...new Set(m[1].split(',').filter(x => /^(ts)?\d{1,9}$/.test(x)))].slice(0, 100), ek = m[3] === undefined ? null : [...new Set(m[3].split(',').filter(k => KATALOG.some(l => l.k === k)))];
   const var_ = [...LIGLER.slice(0, SABIT).map(l => l.k), ...(ek || LIGLER.slice(SABIT).map(l => l.k))], lig = var_.filter(k => m[2].split(',').includes(k));
   const tur = m[5] === undefined ? undefined : Object.fromEntries(m[5].split(',').filter(x => /^\d{1,6}\.\d{4}$/.test(x)).slice(0, 60).map(x => x.split('.')));
