@@ -178,7 +178,7 @@ const gunAd = t => g(t, { day: 'numeric', month: 'long', weekday: 'long', ...(Ma
 const durum = m => m.s === 'in' ? (m.e === 'Devre arası' ? m.e : 'Canlı ' + (m.e || '')) : m.s === 'ert' ? 'Ertelendi' : m.p ? `Pen. ${m.p}` : m.uz ? 'Uzatmada bitti' : 'Bitti';
 
 function mac(m, lig) {
-  const b = m.s === 'post', c = m.s === 'in', L = lig || zilli(m) ? `<small>${zilli(m) ? '🔔 ' : ''}${lig ? esc(ligAdi(m.l)) : ''}</small>` : '';
+  const b = m.s === 'post', c = m.s === 'in', L = lig || zilli(m) ? `<small>${zilli(m) ? '🔔 ' : ''}${lig === 2 && benim(m) ? '★ ' : ''}${lig ? esc(ligAdi(m.l)) : ''}</small>` : '';
   const o = b || c ? `<div class="or ${c ? 'can' : 'bit'}"><b>${m.x} - ${m.y}</b><small>${esc(durum(m))}</small>${L}</div>`
     : `<div class="or">${m.s === 'ert' ? '<small>Ertelendi</small>' : m.b ? '<small>Saati belli değil</small>' : `<b>${saat(m)}</b>`}${L}</div>`;
   const p = m.p ? m.p.split('-').map(Number) : null, hy = b && (p ? p[0] < p[1] : m.x < m.y), ay = b && (p ? p[1] < p[0] : m.y < m.x);
@@ -219,6 +219,30 @@ const BOLGE = { 'Champions League': ['#3b82f6', 'Şampiyonlar Ligi'], 'Champions
   'Relegation playoff': ['#fb7185', 'Küme düşme eleme'],
   'Advance to Round of 32': ['#3b82f6', 'Son 32'], 'Best 8 advance': ['#a3e635', 'En iyi üçüncüler'], 'Four best 3rd placed nations qualify for round of 16': ['#a3e635', 'En iyi üçüncüler'] };
 
+// Takvimin görünümü: gün (saat sırasıyla bütün maçlar), hafta (gün gün favoriler), ay. Son seçilen hatırlanır; üçü de s.gun çevresinde açılır.
+const TGOR = { gun: 'Gün', hafta: 'Hafta', ay: 'Ay' }; let tgor = oku('futbol.takvimGor'); if (!(tgor in TGOR)) tgor = 'ay';
+const ogle = k => new Date(k + 'T12:00'), kayGun = (k, n) => { const x = ogle(k); x.setDate(x.getDate() + n); return key(x); }, haftaBasi = k => kayGun(k, -((ogle(k).getDay() + 6) % 7));
+const hucre = (k, max) => { const l = GUN[k] || [], t = [...new Set(l.flatMap(m => [m.h, m.a]).filter(x => B.has(x)))]; return `<button class="hc ${k === bugun() ? 'bugun' : ''} ${k === s.gun ? 'sec' : ''}" data-tgun="${k}">${ogle(k).getDate()}<div>${t.slice(0, max).map(x => img(x)).join('') || (l.length ? `<small>${l.length} maç</small>` : '')}</div></button>`; };
+function takvimGor(x) {
+  if (x === tgor) return; const a = new Date(s.ay), g = ogle(s.gun), ayni = a.getFullYear() === g.getFullYear() && a.getMonth() === g.getMonth(), b = new Date(), y = {};
+  // Ayda başka bir aya gidildiyse gün ve hafta o aydan açılır.
+  if (tgor === 'ay' && !ayni) y.gun = a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() ? bugun() : key(a); if (x === 'ay') y.ay = +ayBasi(g);
+  tgor = x; yaz('futbol.takvimGor', x); guncelle(y, 1);
+}
+function takvimKay(n) { if (tgor === 'ay') { const a = new Date(s.ay); guncelle({ ay: +new Date(a.getFullYear(), a.getMonth() + n, 1) }); } else guncelle({ gun: kayGun(s.gun, tgor === 'hafta' ? 7 * n : n) }, 1); }
+function takvimGunSec(k) { guncelle({ gun: k }); const e = tgor === 'hafta' && document.querySelector(`#m [data-gb="${k}"]`); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+function haftaGunleri(bas) {
+  return Array.from({ length: 7 }, (_, i) => kayGun(bas, i)).map(k => {
+    const l = GUN[k] || [], f = l.filter(benim), ic = f.map(m => mac(m, 1)).join('') || (l.length ? '<div class="durum">Takımlarının maçı yok</div>' : '');
+    return `<div class="kart hgun ${k === bugun() ? 'bugun' : ''}" data-gb="${k}"><button class="kb" data-gunac="${k}">${g(ogle(k), { weekday: 'long', day: 'numeric', month: 'long' })}<span>${l.length ? l.length + ' maç' : 'Maç yok'} ›</span></button>${ic}</div>`;
+  }).join('');
+}
+function saatSaat(k) {
+  const l = GUN[k] || [], gc = k === bugun() ? geceden() : []; let h = gc.length ? '<div class="ara ilk">Dün gece başlayan maçlar</div>' + gc.map(m => mac(m, 2)).join('') : '', q = '';
+  for (const m of [...l.filter(m => !m.b), ...l.filter(m => m.b)]) { const t = m.b ? 'Saati belli değil' : saat(m); if (t !== q) { q = t; h += `<div class="saatb">${t}</div>`; } h += mac(m, 2); }
+  return h || (M.length ? '<div class="bos">Bu gün maç yok.</div>' : bekle());
+}
+
 const E = {
   mac() {
     const bas = new Date(s.gun + 'T12:00'), bu = s.gun === bugun(), c = M.filter(m => m.s === 'in' && (key(new Date(m.t)) === s.gun || (bu && sarkan(m, Date.now())))).length;
@@ -229,12 +253,14 @@ const E = {
     return h + altBilgi();
   },
   takvim() {
-    const a = new Date(s.ay), n = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate(), b = (a.getDay() + 6) % 7;
-    let h = `<div class="ust"><button class="cam" data-ay="-1">‹</button><h1 class="kucuk">${g(a, { month: 'long', year: 'numeric' })}</h1><button class="cam" data-ay="1">›</button></div><div class="ay">` + ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map(x => `<em>${x}</em>`).join('') + '<div class="hc bosg"></div>'.repeat(b);
-    for (let i = 1; i <= n; i++) {
-      const k = key(new Date(a.getFullYear(), a.getMonth(), i)), l = GUN[k] || [], t = [...new Set(l.flatMap(m => [m.h, m.a]).filter(x => B.has(x)))];
-      h += `<button class="hc ${k === bugun() ? 'bugun' : ''} ${k === s.gun ? 'sec' : ''}" data-tgun="${k}">${i}<div>${t.slice(0, innerWidth >= 700 ? 6 : 4).map(x => img(x)).join('') || (l.length ? `<small>${l.length} maç</small>` : '')}</div></button>`;
-    }
+    const a = new Date(s.ay), bas = haftaBasi(s.gun), son = kayGun(bas, 6), bu = bugun(), x = ogle(bas), y = ogle(son);
+    const uzak = s.gun !== bu || (tgor === 'ay' && +ayBasi(new Date()) !== s.ay), ad = tgor === 'ay' ? g(a, { month: 'long', year: 'numeric' }) : tgor === 'gun' ? g(ogle(s.gun), { day: 'numeric', month: 'long', weekday: 'long' }) : (x.getMonth() === y.getMonth() ? x.getDate() : g(x, { day: 'numeric', month: 'long' })) + ' - ' + g(y, { day: 'numeric', month: 'long' });
+    const ust = `<div class="cipler">${Object.keys(TGOR).map(k => `<button class="cip ${k === tgor ? 'sec' : ''}" data-tgor="${k}">${TGOR[k]}</button>`).join('')}${uzak ? `<button class="cip sonda" data-tbugun="1">Bugün</button>` : ''}</div><div class="ust"><button class="cam" data-ay="-1" aria-label="Önceki">‹</button><h1 class="kucuk">${ad}</h1><button class="cam" data-ay="1" aria-label="Sonraki">›</button></div>`;
+    if (tgor === 'gun') return ust + saatSaat(s.gun) + altBilgi();
+    const n = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate(), b = (a.getDay() + 6) % 7, max = innerWidth >= 700 ? 6 : 4, gunler = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map(x => `<em>${x}</em>`).join('');
+    if (tgor === 'hafta') return ust + `<div class="ay hafta">${gunler}${Array.from({ length: 7 }, (_, i) => hucre(kayGun(bas, i), max)).join('')}</div>` + (M.length ? haftaGunleri(bas) : bekle()) + altBilgi();
+    let h = ust + `<div class="ay">` + gunler + '<div class="hc bosg"></div>'.repeat(b);
+    for (let i = 1; i <= n; i++) h += hucre(key(new Date(a.getFullYear(), a.getMonth(), i)), max);
     return h + `</div><div class="ara">${gunAd(new Date(s.gun + 'T12:00'))}</div>` + gunIci(s.gun);
   },
   lig() {
@@ -355,7 +381,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '2 Ocak 09.07';
+const SURUM = '2 Ocak 09.12';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
@@ -513,8 +539,11 @@ document.addEventListener('click', e => {
   else if (d.zilkaydet) zilKaydet();
   else if (d.sekme) belir(d.sekme);
   else if (d.gun) guncelle({ gun: d.gun }, 1);
-  else if (d.tgun) guncelle({ gun: d.tgun });
-  else if (d.ay) { const a = new Date(s.ay); guncelle({ ay: +new Date(a.getFullYear(), a.getMonth() + +d.ay, 1) }); }
+  else if (d.tgun) takvimGunSec(d.tgun);
+  else if (d.ay) takvimKay(+d.ay);
+  else if (d.tgor) takvimGor(d.tgor);
+  else if (d.gunac) { guncelle({ gun: d.gunac }); takvimGor('gun'); }
+  else if (d.tbugun) guncelle({ gun: bugun(), ay: +ayBasi(new Date()) }, 1);
   else if (d.lig) git({ sekme: 'ligIci', ligK: d.lig });
   else if (d.ligek) ligEkCikar(d.ligek);
   else if (d.puan) guncelle({ puan: d.puan }, 1);

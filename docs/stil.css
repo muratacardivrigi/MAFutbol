@@ -37,6 +37,7 @@ h1{font-size:30px;font-weight:800;letter-spacing:-.4px}
 .ay em{font-style:normal;text-align:center;font-size:12px;font-weight:700;opacity:.65;padding:4px 0}
 .hc{min-height:70px;border-radius:15px;background:rgba(255,255,255,.07);padding:5px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:700;font-size:14px}
 .hc.bosg{background:none}.hc.bugun{outline:2px solid var(--v)}.hc.sec{background:#fff;color:#0d1117}
+.hafta{margin-bottom:14px}.hgun{scroll-margin-top:calc(env(safe-area-inset-top) + 10px)}.hgun.bugun{outline:2px solid var(--v);outline-offset:-2px}.hgun .durum{padding:2px 0 8px}.hgun .mac:last-child{margin-bottom:0}.saatb{font-size:20px;font-weight:800;margin:18px 6px 8px}.cip.sonda{margin-left:auto;background:var(--v);color:#0d1117}
 .hc div{display:flex;flex-wrap:wrap;justify-content:center;gap:2px}.hc img{width:18px;height:18px;object-fit:contain;filter:drop-shadow(0 0 1px #fff)}.hc small{font-size:11px;opacity:.75;line-height:18px}
 .cipler{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 14px;padding:0 14px}.cip{flex:none;padding:9px 16px;border-radius:99px;background:rgba(255,255,255,.1);font-weight:700;font-size:15px}.cip.sec{background:#fff;color:#0d1117}
 table{width:100%;border-collapse:separate;border-spacing:0 4px;font-variant-numeric:tabular-nums;font-size:15px}
