@@ -40,11 +40,12 @@ const belli = l => l.filter(m => m.h || m.a), belirsiz = l => { const n = l.filt
 const renk = id => slamBul(id) || { a: '#7c3aed', b: '#1e1b4b' };
 const turKart = (id, l, ek) => { const r = renk(id); return `<div class="kart lig" style="--a:${r.a};--b:${r.b}"><button class="kb" data-tur="${esc(id)}">${favTur(id) ? '★' : '🎾'} ${esc(etk(id))}${duzey(id)}<span>${ek} ›</span></button>${l}</div>`; };
 
+// Favori oyuncunun maçı hem Oyuncularım'da hem turnuvasında durur.
 function kartlar(l) {
-  const f = l.filter(benim), d = l.filter(m => !benim(m)); let h = '';
+  const f = l.filter(benim); let h = '';
   if (f.length) h += `<div class="kart"><div class="kb"><div class="yildiz">★</div>Oyuncularım<span>${f.length} maç</span></div>${f.map(m => mac(m, 1)).join('')}</div>`;
-  const e = [...new Set(d.map(m => m.e))].sort((a, b) => favTur(b) - favTur(a) || sirasi(b) - sirasi(a) || etk(a).localeCompare(etk(b), 'tr'));
-  for (const id of e) { const x = d.filter(m => m.e === id), o = { in: 0, pre: 1, ert: 2, post: 3 }; h += turKart(id, belli(x).sort((a, b) => o[a.s] - o[b.s] || a.t - b.t).map(m => mac(m)).join('') + belirsiz(x), x.length + ' maç'); }
+  const e = [...new Set(l.map(m => m.e))].sort((a, b) => favTur(b) - favTur(a) || sirasi(b) - sirasi(a) || etk(a).localeCompare(etk(b), 'tr'));
+  for (const id of e) { const x = l.filter(m => m.e === id), o = { in: 0, pre: 1, ert: 2, post: 3 }; h += turKart(id, belli(x).sort((a, b) => o[a.s] - o[b.s] || a.t - b.t).map(m => mac(m)).join('') + belirsiz(x), x.length + ' maç'); }
   return h;
 }
 function gunIci(k) {
@@ -77,8 +78,9 @@ const E = {
     const t = Date.now(), slam = SLAM.map(s => { const yil = slamYil(s), id = s.no + '-' + yil, e = N.d.e[id] || {}, w = sampiyon(id), son = N.d.e[s.no + '-' + (yil + 1)] || {};
       const a = w ? `${yil} şampiyonu: ${ad(w)}` : e.bas <= t && e.son > t ? 'Şu an oynanıyor' : `${yil} sonuçları`;
       return `<button class="lgk" data-tur="${id}" style="--a:${s.a};--b:${s.b}"><div><b>${favTur(id) ? '★ ' : ''}${esc(s.ad)}</b><small>${a}<br>${son.bas ? `Sıradaki: ${gunAy(son.bas)} ${new Date(son.bas).getFullYear()}` : esc(s.yer)}</small></div><i>›</i></button>`; }).join('');
-    const fv = Object.keys(N.fav).filter(n => !slamBul(n)).map(n => N.baski(n)).filter(Boolean).sort((a, b) => ((N.d.e[a].son || t) < t) - ((N.d.e[b].son || t) < t) || (N.d.e[a].bas || 0) - (N.d.e[b].bas || 0)), sezon = S().sezon && N.sezonVar();
-    const bu = Object.entries(N.d.e).filter(([i, e]) => !slamBul(i) && !favTur(i) && (e.bas ? e.bas <= t && e.son > t : maclar(m => m.e === i && Math.abs(m.t - t) < 3 * 864e5).length)), ge = Object.entries(N.d.e).filter(([i, e]) => e.bas > t && (slamBul(i) || !favTur(i)) && (sezon || e.bas < t + 45 * 864e5)).sort((a, b) => a[1].bas - b[1].bas);
+    // Favori turnuva hem kendi bölümünde hem öbür listelerdeki yerinde durur.
+    const fv = Object.keys(N.fav).map(n => N.baski(n)).filter(Boolean).sort((a, b) => ((N.d.e[a].son || t) < t) - ((N.d.e[b].son || t) < t) || (N.d.e[a].bas || 0) - (N.d.e[b].bas || 0)), sezon = S().sezon && N.sezonVar();
+    const bu = Object.entries(N.d.e).filter(([i, e]) => !slamBul(i) && (e.bas ? e.bas <= t && e.son > t : maclar(m => m.e === i && Math.abs(m.t - t) < 3 * 864e5).length)), ge = Object.entries(N.d.e).filter(([i, e]) => e.bas > t && (sezon || e.bas < t + 45 * 864e5)).sort((a, b) => a[1].bas - b[1].bas);
     return `<div class="ust"><h1>Turnuvalar</h1>${y.ayarDugme}</div><div class="ara ilk">Grand Slam</div>${slam}${fv.length ? '<div class="ara">★ Favori turnuvalarım</div>' + fv.map(satirTur).join('') : ''}${bu.length ? '<div class="ara">Bu hafta</div>' + bu.map(([i]) => satirTur(i)).join('') : ''}${ge.length ? '<div class="ara">Sıradaki turnuvalar</div><div class="tar" style="margin:0 6px 9px">Önem sırası: Grand Slam, WTA 1000, 500, 250, 125</div>' + ge.map(([i]) => satirTur(i)).join('') : ''}${sezon ? '' : `<button class="kapat" data-tsezon="1" ${N.suren.has('sezon') ? 'disabled' : ''}>${N.suren.has('sezon') ? 'Yükleniyor…' : 'Bütün sezonu göster'}</button>`}${alt()}`;
   },
   tsira() {

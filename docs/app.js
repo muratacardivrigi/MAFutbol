@@ -187,10 +187,11 @@ function mac(m, lig) {
 function gunlu(l, lig = 1) { let q = '', h = ''; for (const m of l) { const k = key(new Date(m.t)); if (k !== q) { q = k; h += `<div class="tar">${gunAd(m.t)}</div>`; } h += mac(m, lig); } return h; }
 const bekle = () => K.yuk || !K.d.son ? (K.hata ? '<div class="bos">Maç bilgisi alınamadı.<br>İnternet bağlantını kontrol et.<br><br><button class="cam" data-yenile="1">Yeniden dene</button></div>' : '<div class="bos">Maçlar yükleniyor…</div>') : '';
 
+// Favori takımın maçı hem Takımlarım'da hem liginin tablosunda durur: lig tablosu günün bütün maçlarını gösterir.
 function kartlar(l) {
-  const f = l.filter(benim), d = l.filter(m => !benim(m)); let h = '';
+  const f = l.filter(benim); let h = '';
   if (f.length) h += `<div class="kart"><div class="kb"><div class="yildiz">★</div>Takımlarım<span>${f.length} maç</span></div>${f.map(m => mac(m, 1)).join('')}</div>`;
-  for (const x of LIGLER) { const y = d.filter(m => m.l === x.k); if (y.length) h += `<div class="kart lig" style="--a:${x.a};--b:${x.b}"><button class="kb" ${x.tsiz ? 'data-lig' : 'data-tablo'}="${x.k}">${logo(x)}${esc(x.ad)}<span>${y.length} maç${x.tsiz ? '' : ' · Puan durumu'} ›</span></button>${y.map(m => mac(m)).join('')}</div>`; }
+  for (const x of LIGLER) { const y = l.filter(m => m.l === x.k); if (y.length) h += `<div class="kart lig" style="--a:${x.a};--b:${x.b}"><button class="kb" ${x.tsiz ? 'data-lig' : 'data-tablo'}="${x.k}">${logo(x)}${esc(x.ad)}<span>${y.length} maç${x.tsiz ? '' : ' · Puan durumu'} ›</span></button>${y.map(m => mac(m)).join('')}</div>`; }
   return h;
 }
 const geceden = () => M.filter(m => sarkan(m, Date.now()));
@@ -354,7 +355,7 @@ function buyuk(m, sayfa) {
   return `<div class="kahr" style="--h:${renk(m.h)};--w:${renk(m.a)}" ${sayfa ? '' : `data-mac="${esc(m.i)}"`}><small>${esc(ligAdi(m.l))}</small><div class="iki" style="margin-top:12px">${t(m.h)}<div><div class="say">${o[0]}</div><small>${esc(o[1])}</small></div>${t(m.a)}</div><div style="margin-top:14px"><small>${gunAd(m.t)}${m.b ? ', saati belli değil' : ', ' + saat(m)}</small></div></div>`;
 }
 // Bu satırı deploy.sh yazar; elle değiştirme.
-const SURUM = '31 Aralık 10.00';
+const SURUM = '2 Ocak 09.07';
 const altBilgi = () => yenileme() + `<div class="durum surum">Sürüm ${esc(SURUM)}</div>`;
 function yenileme() {
   if (K.yuk) return `<div class="durum">Fikstür yenileniyor…</div>`;
